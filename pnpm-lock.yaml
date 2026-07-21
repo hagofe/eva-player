@@ -45,7 +45,7 @@ importers:
 
   projects/es5-demo:
     dependencies:
-      eva-player:
+      '@hagoss/eva-player':
         specifier: workspace:^
         version: link:../../packages/yyeva
       react:
@@ -73,7 +73,7 @@ importers:
 
   projects/hevc:
     dependencies:
-      eva-player:
+      '@hagoss/eva-player':
         specifier: workspace:^
         version: link:../../packages/yyeva
     devDependencies:
@@ -101,6 +101,9 @@ importers:
       '@codemirror/lang-javascript':
         specifier: ^6.0.2
         version: 6.2.5
+      '@hagoss/eva-player':
+        specifier: workspace:*
+        version: link:../../packages/yyeva
       '@uiw/codemirror-theme-dracula':
         specifier: ^4.12.1
         version: 4.25.8(@codemirror/language@6.12.2)(@codemirror/state@6.6.0)(@codemirror/view@6.40.0)
@@ -110,9 +113,6 @@ importers:
       antd:
         specifier: ^5.23.1
         version: 5.29.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      eva-player:
-        specifier: workspace:*
-        version: link:../../packages/yyeva
       react:
         specifier: ^18.2.0
         version: 18.3.1
@@ -150,7 +150,7 @@ importers:
 
   projects/webgpu-demo:
     dependencies:
-      eva-player:
+      '@hagoss/eva-player':
         specifier: workspace:*
         version: link:../../packages/yyeva
     devDependencies:

@@ -1,5 +1,5 @@
 import {useEffect, useRef} from 'react'
-import {type YYEvaOptionsType, type YYEvaType, yyEva} from 'eva-player'
+import {type YYEvaOptionsType, type YYEvaType, yyEva} from '@hagoss/eva-player'
 
 export const host = `${location.protocol}//${location.host}`
 export type PlayerI = {

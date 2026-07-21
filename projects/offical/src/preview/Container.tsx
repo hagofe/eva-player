@@ -13,7 +13,7 @@ import {
   useEffectStore,
   useVideoStore,
 } from 'src/preview/store/usePlayerStore'
-import {version} from 'eva-player'
+import {version} from '@hagoss/eva-player'
 // import {Row, Col, Space} from 'antd'
 import {GiftPlayer} from './player'
 import CodePreview from './player/CodePreview'
@@ -84,7 +84,7 @@ const Page = () => {
           headerBordered
           loading={effect.effect && Object.keys(effect.effect).length === 0}
           extra={
-            <a href="https://github.com/yylive/YYEVA-Web/tree/main/packages/yyeva" target="_blank" rel="noreferrer">
+            <a href="https://github.com/hagofe/eva-player/tree/main/packages/yyeva" target="_blank" rel="noreferrer">
               <SettingOutlined />
             </a>
           }

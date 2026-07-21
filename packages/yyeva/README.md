@@ -1,4 +1,4 @@
-# eva-player
+# @hagoss/eva-player
 
 [![npm version][npm-version-src]][npm-version-href]
 [![npm downloads][npm-downloads-src]][npm-downloads-href]
@@ -15,15 +15,15 @@ Language: [English](./README.en.md)
 
 ## 📦安装
 ```shell
-npm i eva-player
+npm i @hagoss/eva-player
 # or
-yarn add eva-player
+yarn add @hagoss/eva-player
 # or
-pnpm add eva-player
+pnpm add @hagoss/eva-player
 ```
 ## 💿使用
 ```typescript
-import {yyEva,YYEvaType} from 'eva-player'
+import {yyEva,YYEvaType} from '@hagoss/eva-player'
 let player:YYEvaType = await yyEva({
 	container,// Html Element
 	videoUrl,// Video Url
@@ -78,7 +78,7 @@ player.destroy() // destroy player
 + 正式环境 确保 `logLevel` 为 `info` 避免内存泄露
 
 ## 兼容性
-综合测试 整理了主流的手机 通过情况 [详细](https://github.com/yylive/YYEVA-Web/blob/main/docs/device.md)
+综合测试 整理了主流的手机 通过情况 [详细](https://github.com/hagofe/eva-player/blob/main/docs/device.md)
 
 ### 微信 WEB & H5
 > IOS 与安卓都需要设置 `videoID` 避免重复授权点击 如:
@@ -105,9 +105,9 @@ yyeva({
         video.style.visibility = 'hidden'
     })
 ```
-或者引用 yyeva 的兼容方法 实现 [demo](https://github.com/iulo/eva-player/blob/main/projects/es5-demo/src/App.tsx#L3) 如： 
+或者引用 eva-player 的兼容方法 实现 [demo](https://github.com/hagofe/eva-player/blob/main/projects/es5-demo/src/App.tsx#L3) 如： 
 ```js
-import {wechatPolyfill} from 'yyeva'
+import {wechatPolyfill} from '@hagoss/eva-player'
 wechatPolyfill.initVideoIDPosition(['yyeva_right_top_position', 'yyeva_full_screen_position'])
 ```
 
@@ -123,13 +123,13 @@ wechatPolyfill.initVideoIDPosition(['yyeva_right_top_position', 'yyeva_full_scre
 
 <!-- Badged -->
 
-[npm-version-src]: https://img.shields.io/npm/v/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
-[npm-version-href]: https://npmjs.com/package/eva-player
-[npm-downloads-src]: https://img.shields.io/npm/dm/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
-[npm-downloads-href]: https://npmjs.com/package/eva-player
-[bundle-src]: https://img.shields.io/bundlephobia/minzip/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
-[bundle-href]: https://bundlephobia.com/result?p=eva-player
-[license-src]: https://img.shields.io/github/license/iulo/eva-player.svg?style=flat&colorA=18181B&colorB=F0DB4F
-[license-href]: https://github.com/iulo/eva-player/blob/main/LICENSE
-[github-src]: https://img.shields.io/badge/github-YYEVA-blue?style=flat&colorA=18181B&colorB=F0DB4F
-[github-href]: https://github.com/iulo/eva-player
+[npm-version-src]: https://img.shields.io/npm/v/@hagoss/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
+[npm-version-href]: https://npmjs.com/package/@hagoss/eva-player
+[npm-downloads-src]: https://img.shields.io/npm/dm/@hagoss/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
+[npm-downloads-href]: https://npmjs.com/package/@hagoss/eva-player
+[bundle-src]: https://img.shields.io/bundlephobia/minzip/@hagoss/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
+[bundle-href]: https://bundlephobia.com/result?p=@hagoss/eva-player
+[license-src]: https://img.shields.io/github/license/hagofe/eva-player.svg?style=flat&colorA=18181B&colorB=F0DB4F
+[license-href]: https://github.com/hagofe/eva-player/blob/main/LICENSE
+[github-src]: https://img.shields.io/badge/github-eva--player-blue?style=flat&colorA=18181B&colorB=F0DB4F
+[github-href]: https://github.com/hagofe/eva-player

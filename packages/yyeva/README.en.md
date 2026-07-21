@@ -1,4 +1,4 @@
-# eva-player
+# @hagoss/eva-player
 [![npm version][npm-version-src]][npm-version-href]
 [![npm downloads][npm-downloads-src]][npm-downloads-href]
 [![bundle][bundle-src]][bundle-href]
@@ -9,15 +9,15 @@ Language: [中文](./README.md)
 
 ## 📦 Install
 ```shell
-npm i eva-player
+npm i @hagoss/eva-player
 # or
-yarn add eva-player
+yarn add @hagoss/eva-player
 # or
-pnpm add eva-player
+pnpm add @hagoss/eva-player
 ```
 ## 💿 Usage
 ```typescript
-import {yyEva,YYEvaType} from 'eva-player'
+import {yyEva,YYEvaType} from '@hagoss/eva-player'
 let player:YYEvaType = await yyEva({
 	container,// Html Element
 	videoUrl,// Video Url
@@ -66,13 +66,13 @@ player.destroy() // destroy player
 | effects.fontColor  | define the font color of the effects material                                                                              |                                                                                                                                                                                                                |          |
 | effects.fontSize   | define the font size of the effects material                                                                               |                                                                                                                                                                                                                |          |
 | checkTimeout       | check play timeout                                                                                                         | `false`                                                                                                                                                                                                        |          |
-| onRequestClickPlay | triggered when the video cannot be played automatically, such as WeChat or "mute=false"                                    | [type](https://github.com/iulo/eva-player/blob/main/packages/yyeva/src/type/mix.ts#L173) </br> [refer to clickPlayBtn](https://github.com/iulo/eva-player/blob/main/packages/yyeva/src/helper/polyfill.ts#L39) |          |
+| onRequestClickPlay | triggered when the video cannot be played automatically, such as WeChat or "mute=false"                                    | [type](https://github.com/hagofe/eva-player/blob/main/packages/yyeva/src/type/mix.ts#L173) </br> [refer to clickPlayBtn](https://github.com/hagofe/eva-player/blob/main/packages/yyeva/src/helper/polyfill.ts#L39) |          |
 
 ## attention
 + make sure `logLevel` is `info` to avoid memory leaks in production environments.
 
 ## compatibility
-compatibility list obtained after comprehensive testing [detail](https://github.com/yylive/YYEVA-Web/blob/main/docs/device.en.md)
+compatibility list obtained after comprehensive testing [detail](https://github.com/hagofe/eva-player/blob/main/docs/device.en.md)
 ### WeChat H5
 #### IOS
 WeChat ios has been verified and can be played automatically
@@ -85,13 +85,13 @@ WeChat Android needs to be manually clicked or customized according to the `onRe
 
 <!-- Badged -->
 
-[npm-version-src]: https://img.shields.io/npm/v/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
-[npm-version-href]: https://npmjs.com/package/eva-player
-[npm-downloads-src]: https://img.shields.io/npm/dm/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
-[npm-downloads-href]: https://npmjs.com/package/eva-player
-[bundle-src]: https://img.shields.io/bundlephobia/minzip/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
-[bundle-href]: https://bundlephobia.com/result?p=eva-player
-[license-src]: https://img.shields.io/github/license/iulo/eva-player.svg?style=flat&colorA=18181B&colorB=F0DB4F
-[license-href]: https://github.com/iulo/eva-player/blob/main/LICENSE
-[github-src]: https://img.shields.io/badge/github-YYEVA-blue?style=flat&colorA=18181B&colorB=F0DB4F
-[github-href]: https://github.com/iulo/eva-player
+[npm-version-src]: https://img.shields.io/npm/v/@hagoss/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
+[npm-version-href]: https://npmjs.com/package/@hagoss/eva-player
+[npm-downloads-src]: https://img.shields.io/npm/dm/@hagoss/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
+[npm-downloads-href]: https://npmjs.com/package/@hagoss/eva-player
+[bundle-src]: https://img.shields.io/bundlephobia/minzip/@hagoss/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
+[bundle-href]: https://bundlephobia.com/result?p=@hagoss/eva-player
+[license-src]: https://img.shields.io/github/license/hagofe/eva-player.svg?style=flat&colorA=18181B&colorB=F0DB4F
+[license-href]: https://github.com/hagofe/eva-player/blob/main/LICENSE
+[github-src]: https://img.shields.io/badge/github-eva--player-blue?style=flat&colorA=18181B&colorB=F0DB4F
+[github-href]: https://github.com/hagofe/eva-player

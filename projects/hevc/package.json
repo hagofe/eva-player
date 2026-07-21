@@ -11,7 +11,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "eva-player": "workspace:^"
+    "@hagoss/eva-player": "workspace:^"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^1.3.2",

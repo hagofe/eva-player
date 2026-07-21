@@ -13,7 +13,7 @@ const root = document.getElementById('root')!
 // })
 // video.play()
 
-import yyEva from 'eva-player'
+import yyEva from '@hagoss/eva-player'
 
 yyEva({
   container: root,

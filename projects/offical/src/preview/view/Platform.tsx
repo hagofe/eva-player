@@ -92,27 +92,27 @@ const Platform = () => (
           <GithubOutlined
             key="setting"
             onClick={() => {
-              window.open('https://github.com/yylive/YYEVA-Web', '_blank')
+              window.open('https://github.com/hagofe/eva-player', '_blank')
             }}
           />,
           <Tooltip key="info" title="配置说明">
             <SettingOutlined
               onClick={() => {
-                window.open('https://github.com/yylive/YYEVA-Web/tree/main/packages/yyeva', '_blank')
+                window.open('https://github.com/hagofe/eva-player/tree/main/packages/yyeva', '_blank')
               }}
             />
           </Tooltip>,
           <Tooltip key="polyfill" title="兼容性列表">
             <BugOutlined
               onClick={() => {
-                window.open('https://github.com/yylive/YYEVA-Web/blob/main/docs/device.md', '_blank')
+                window.open('https://github.com/hagofe/eva-player/blob/main/docs/device.md', '_blank')
               }}
             />
           </Tooltip>,
           <Tooltip key="comment" title="issue 意见&建议">
             <CommentOutlined
               onClick={() => {
-                window.open('https://github.com/yylive/YYEVA-Web/issues', '_blank')
+                window.open('https://github.com/hagofe/eva-player/issues', '_blank')
               }}
             />
           </Tooltip>,
@@ -137,7 +137,7 @@ const Platform = () => (
           <Tooltip key="comment" title="issue 意见&建议">
             <CommentOutlined
               onClick={() => {
-                window.open('https://github.com/yylive/YYEVA-Web/issues', '_blank')
+                window.open('https://github.com/hagofe/eva-player/issues', '_blank')
               }}
             />
           </Tooltip>,
@@ -155,13 +155,13 @@ const Platform = () => (
           <GithubOutlined
             key="setting"
             onClick={() => {
-              window.open('https://github.com/yylive/YYEVA-Web/blob/main/docs/baidu-smart-program.md', '_blank')
+              window.open('https://github.com/hagofe/eva-player/blob/main/docs/baidu-smart-program.md', '_blank')
             }}
           />,
           <Tooltip key="comment" title="issue 意见&建议">
             <CommentOutlined
               onClick={() => {
-                window.open('https://github.com/yylive/YYEVA-Web/issues', '_blank')
+                window.open('https://github.com/hagofe/eva-player/issues', '_blank')
               }}
             />
           </Tooltip>,

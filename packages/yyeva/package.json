@@ -1,10 +1,13 @@
 {
-  "name": "eva-player",
+  "name": "@hagoss/eva-player",
   "version": "2.2.0",
   "description": "mp4 gift player",
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "maintainers": [
     {
       "name": "liulong",
@@ -32,7 +35,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iulo/eva-player.git",
+    "url": "git+https://github.com/hagofe/eva-player.git",
     "directory": "packages/yyeva"
   },
   "main": "dist/index.cjs",

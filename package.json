@@ -2,9 +2,9 @@
   "name": "yyeva-workspace",
   "private": true,
   "scripts": {
-    "dev": "pnpm --parallel --filter=eva-player --filter=offical dev",
+    "dev": "pnpm --parallel --filter=@hagoss/eva-player --filter=offical dev",
     "start": "pnpm --filter=offical start",
-    "build": "lerna run build --filter=eva-player",
+    "build": "lerna run build --filter=@hagoss/eva-player",
     "lint": "biome check . --fix",
     "version": "lerna run build",
     "bump": "lerna version --conventional-commits --yes",
