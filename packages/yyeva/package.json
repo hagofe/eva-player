@@ -1,6 +1,6 @@
 {
   "name": "@hagoss/eva-player",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "mp4 gift player",
   "files": [
     "dist"
