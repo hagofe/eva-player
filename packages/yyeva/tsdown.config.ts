@@ -1,5 +1,8 @@
-import { defineConfig } from 'tsdown'
-import pkg from './package.json'
+import {createRequire} from 'node:module'
+import {defineConfig} from 'tsdown'
+
+const require = createRequire(import.meta.url)
+const pkg = require('./package.json') as {version: string}
 
 const isDev = process.argv.includes('--watch') || process.argv.includes('-w')
 const env = isDev ? 'dev' : 'prod'
