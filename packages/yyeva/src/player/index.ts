@@ -21,6 +21,7 @@ import {
 
 // import {getVIdeoId} from 'src/helper/utils'
 import {clickPlayBtn, isHevc, polyfill} from 'src/helper/polyfill'
+import {waitForGpuFlush} from 'src/helper/utils'
 // import VideoEntity from './render/videoEntity'
 import {LoopChecker} from './loopCheck'
 import {getVideoByHttp} from './player_utils'
@@ -39,6 +40,11 @@ export default class EVideo {
   private startFlag = false
   // 绑定 浏览器无法自动播放显示的元素
   private pollyfillTipsElement
+  /** 渲染代数：destroy / 新 setup 时递增，过期 onUpdate 丢弃 */
+  private renderGeneration = 0
+  /** 进行中的 destroy Promise，重复调用复用同一 Promise */
+  private destroyPromise: Promise<void> | null = null
+  private isFullyDestroyed = false
   //
   public onStart: EventCallback
   public onResume: EventCallback
@@ -85,7 +91,7 @@ export default class EVideo {
     this.stop()
     const onEnd = this.onEnd
     if (!this.op.endPause) {
-      this.destroy()
+      void this.destroy()
     }
 
     onEnd && onEnd()
@@ -97,7 +103,7 @@ export default class EVideo {
     const onError = this.onError
 
     this.stop()
-    this.destroy()
+    void this.destroy()
     onEnd && onEnd?.(err)
     onError && onError?.(err)
   }
@@ -142,6 +148,14 @@ export default class EVideo {
   public async setup() {
     try {
       logger.debug('[=== e-video setup ===]')
+      if (this.isTeardownActive()) {
+        logger.warn('[setup] skipped: player is destroying/destroyed')
+        return
+      }
+
+      // 本轮 setup 的渲染代数；destroy 会递增，使过期帧回调失效
+      this.renderGeneration += 1
+      const gen = this.renderGeneration
 
       await this.prepareRender()
 
@@ -163,6 +177,7 @@ export default class EVideo {
       //
       await this.animator.setup()
       this.animator.onUpdate = frame => {
+        if (gen !== this.renderGeneration || this.destroyPromise || this.isFullyDestroyed) return
         if (this.loopChecker.updateFrame(frame)) {
           try {
             this.renderer.render(frame)
@@ -233,11 +248,19 @@ export default class EVideo {
       this.isPlay = isPlay
     }
   }
+  /** destroy 进行中或已完成：禁止再 start / 出帧 / video.play */
+  private isTeardownActive() {
+    return !!(this.destroyPromise || this.isFullyDestroyed)
+  }
   private isDestroyed() {
     logger.debug('player is destroyed!')
   }
   public start() {
     logger.debug('player start!, url=', this.op.videoUrl)
+    if (this.isTeardownActive()) {
+      logger.debug('[start] skipped: player is destroying/destroyed')
+      return
+    }
     //::TODO 做播放兼容性处理
     if (!this.renderer) return this.isDestroyed()
     this.startFlag = true
@@ -288,6 +311,10 @@ export default class EVideo {
     }
   }
   private startEvent() {
+    if (this.isTeardownActive()) {
+      logger.debug('[startEvent] skipped: player is destroying/destroyed')
+      return
+    }
     if (!this.startFlag && !this.op.autoplay) {
       logger.info(`startEvent() this.startFlag is false`)
       return
@@ -305,6 +332,12 @@ export default class EVideo {
       return
     }
     const tryPlay = (isMuted = false) => {
+      if (this.isTeardownActive()) {
+        try {
+          this.video.pause()
+        } catch {}
+        return
+      }
       if (isMuted) {
         this.video.muted = true
       }
@@ -313,9 +346,16 @@ export default class EVideo {
       if (videoPromise) {
         videoPromise
           .then(() => {
+            if (this.isTeardownActive()) {
+              try {
+                this.video.pause()
+              } catch {}
+              return
+            }
             logger.debug(`${this.video.muted ? '静音播放' : '声音播放'}`)
           })
           .catch(e => {
+            if (this.isTeardownActive()) return
             if (isMuted) {
               // 已经尝试过静音播放仍然失败
               logger.error(
@@ -386,6 +426,10 @@ export default class EVideo {
   }
 
   private _playVideo() {
+    if (this.isTeardownActive()) {
+      logger.debug('[_playVideo] skipped: player is destroying/destroyed')
+      return
+    }
     if (!this.startFlag && !this.op.autoplay) {
       this.video.pause()
       logger.info(`_playVideo() this.startFlag is false`)
@@ -395,6 +439,7 @@ export default class EVideo {
     const videoPromise = this.video.play()
     if (videoPromise)
       videoPromise.catch(e => {
+        if (this.isTeardownActive()) return
         logger.warn(`_playVideo() error canplaythrough to play`, e.code, e.message, e.name)
         if (e?.code === 0 && e?.name === EPlayError.NotAllowedError) {
           this.op?.onError?.({
@@ -533,7 +578,7 @@ export default class EVideo {
     this.eventsFn.ended = () => {
       const onEnd = this.onEnd
       this.op.onLoopCount && this.op.onLoopCount({count: 1})
-      this.destroy()
+      void this.destroy()
       onEnd && onEnd()
     }
     this.eventsFn.progress = () => {
@@ -619,16 +664,19 @@ export default class EVideo {
     if (this.video) {
       this.video.removeEventListener('loadedmetadata', this.onLoadedmetadata, false)
       this.video.pause()
-      // console.log('[removeVideoEvent]', !(polyfill.weixin && polyfill.ios) && !this.op.videoID)
-      if (!this.op.videoID) {
-        // this.video.src = ''
-        this.video.removeAttribute('src')
-        this.video.load()
-        this.video.remove()
-        // console.log('this.video', this.video, this.video.currentTime, this.video.currentSrc)
-      }
     }
   }
+
+  /** 在 WebGL loseContext 完成后再卸 video，避免 video SharedImage 与 GL 纹理交叉释放 */
+  private removeVideoElement() {
+    if (!this.video) return
+    if (!this.op.videoID) {
+      this.video.removeAttribute('src')
+      this.video.load()
+      this.video.remove()
+    }
+  }
+
   private revokeObjectURL(tips: string) {
     if (this.blobUrl) {
       URL.revokeObjectURL(this.blobUrl)
@@ -640,20 +688,86 @@ export default class EVideo {
     logger.debug('[createObjectURL]')
     return URL.createObjectURL(blob)
   }
-  public destroy() {
-    if (!this.renderer) return this.isDestroyed()
+  /**
+   * 销毁播放器。
+   * 返回 Promise：在 WebGL loseContext / canvas 移除前后插入 GPU flush，
+   * 避免 Android Chromium SharedImage mailbox use-after-free。
+   * 同一实例重复调用会复用进行中的 Promise；业务在同 container 上重建前应 await。
+   */
+  public destroy(): Promise<void> {
+    if (this.destroyPromise) return this.destroyPromise
+    if (this.isFullyDestroyed || !this.renderer) {
+      this.isFullyDestroyed = true
+      return Promise.resolve()
+    }
+    this.destroyPromise = this.doDestroy()
+    return this.destroyPromise
+  }
+
+  private async doDestroy() {
+    logger.debug('[destroy] begin')
+    // 使进行中的帧回调失效
+    this.renderGeneration += 1
+
+    // 1) 立刻停播，切断新的 texImage2D / SharedImage 生产
+    try {
+      this.setPlay(false)
+      this.animator?.stop()
+      this.video?.pause()
+    } catch (e) {
+      logger.debug('[destroy] stop err', e)
+    }
+    if (this.animator) this.animator.onUpdate = undefined
+    this.cleanTimer()
+
+    // 2) 视觉立刻从 DOM 卸下（不等 GPU flush），Destroy All 时 8 个一起消失
+    try {
+      const r = this.renderer as {detachFromDom?: () => void} | undefined
+      r?.detachFromDom?.()
+    } catch (e) {
+      logger.debug('[destroy] detachFromDom err', e)
+    }
+
+    // 3) 只卸事件，暂留 video 元素（纹理源仍有效，等 GL 先释放）
+    try {
+      this.removeVideoEvent()
+    } catch (e) {
+      logger.debug('[destroy] removeVideoEvent err', e)
+    }
+
+    // Android：多等几帧 + settle；桌面保持轻量
+    const flushFrames = polyfill.android ? 4 : 3
+    const settleMs = polyfill.android ? 32 : 16
+
+    // 4) 停播后先让合成器消化在途 mailbox
+    await waitForGpuFlush(flushFrames, {settleMs})
+
+    // 5) 释放 WebGL（含 await contextlost）再卸其它渲染资源
+    try {
+      await Promise.resolve(this.renderer?.destroy())
+    } catch (e) {
+      logger.debug('[destroy] renderer.destroy err', e)
+    }
+    try {
+      this.animator?.destroy()
+    } catch (e) {
+      logger.debug('[destroy] animator.destroy err', e)
+    }
+
+    // 6) GL 释放后再卸 video / blob，避免双端 mailbox 交叉
     this.revokeObjectURL('destroy')
-    logger.debug('[destroy]')
-    // this.stop()
-    this.setPlay(false)
-    this.removeVideoEvent()
-    this.renderer.destroy()
-    this.animator.destroy()
-    //
+    try {
+      this.removeVideoElement()
+    } catch (e) {
+      logger.debug('[destroy] removeVideoElement err', e)
+    }
+
+    // 7) loseContext + 卸 DOM 后再 flush，确保新建 player 前旧 mailbox 失效
+    await waitForGpuFlush(flushFrames, {settleMs})
+
     this.renderer = undefined as any
     this.animator = undefined as any
     this.version = undefined as any
-    // 释放 file 文件
     this.videoFile = undefined
     this.videoVisbility = undefined
     this.onLoadedmetadata = undefined
@@ -664,9 +778,10 @@ export default class EVideo {
     this.onProcess = undefined
     this.onEnd = undefined
     this.onError = undefined
-    this.cleanTimer()
     this.videoEvent = undefined
     this.eventsFn = {}
+    this.isFullyDestroyed = true
+    logger.debug('[destroy] done')
   }
   private async checkVideoCache(): Promise<string | undefined> {
     try {
