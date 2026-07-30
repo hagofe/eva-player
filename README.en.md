@@ -25,6 +25,7 @@
 
 ## Compatibility
 + Project progression, undergoing multiple experiments and repeated corrections, [web compatibility](docs/device.md)
++ Android WebView flash on rapid destroy/recreate: SharedImage mailbox root cause and in-player barriers — [docs (zh)](docs/android-sharedimage-flash.md)
 + Further compatibility will follow for TEST CASE
 
 ## Communicate
