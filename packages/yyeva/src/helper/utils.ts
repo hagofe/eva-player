@@ -35,6 +35,35 @@ export function isOffscreenCanvasSupported() {
   return typeof OffscreenCanvas !== 'undefined' && self.OffscreenCanvas
 }
 
+export type WaitForGpuFlushOptions = {
+  /** 额外 setTimeout 毫秒；Android WebView 合成器常需多等一两帧 */
+  settleMs?: number
+}
+
+/**
+ * 等待若干显示帧 + macrotask（可选额外 settle），让 Chromium GPU/合成器消化 SharedImage mailbox。
+ * 用于 destroy 前后屏障，避免 ProduceSkia(non-existent mailbox)。
+ */
+export const waitForGpuFlush = (frames = 2, options: WaitForGpuFlushOptions = {}): Promise<void> => {
+  const settleMs = Math.max(0, options.settleMs ?? 0)
+  return new Promise(resolve => {
+    const finish = () => {
+      setTimeout(resolve, settleMs)
+    }
+    if (typeof requestAnimationFrame === 'undefined') {
+      setTimeout(finish, Math.max(16, frames * 16) + settleMs)
+      return
+    }
+    let left = Math.max(1, frames)
+    const tick = () => {
+      left -= 1
+      if (left <= 0) finish()
+      else requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+}
+
 // Use a fake element
 //https://phuoc.ng/collection/html-dom/measure-the-width-of-given-text-of-given-font/
 export function getTextByMaxWidth(text: string, font: string, maxWidth: number) {

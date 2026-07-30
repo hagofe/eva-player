@@ -26,6 +26,7 @@
 
 ## 兼容性
 + 项目推进中，经历多重实验与反复修正，目前 web 兼容性 [详情](docs/device.md)
++ Android WebView 频繁 destroy/重建闪屏：SharedImage mailbox 根因与包内屏障说明 [详情](docs/android-sharedimage-flash.md)
 + 后续会针对 TEST CASE 进一步增强兼容性
 
 ## QQ交流群

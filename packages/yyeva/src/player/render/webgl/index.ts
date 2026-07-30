@@ -24,6 +24,8 @@ export default class WglRender {
   private program: WebGLProgram | undefined
   private VERTEX_SHADER: string
   private FRAGMENT_SHADER: string
+  /** 主动 destroy 中：禁止 contextrestored 重建，且 contextlost 不再 preventDefault */
+  private destroying = false
   constructor(op: MixEvideoOptions) {
     logger.debug('[Render In Webgl]')
     this.op = op
@@ -33,12 +35,17 @@ export default class WglRender {
     //TODO 观察是否需要添加
     this.ofs.addEventListener('webglcontextlost', e => {
       logger.debug('[webglcontextlost]', e)
+      this.program = undefined
+      // 主动 destroy：不 preventDefault，让上下文永久丢失，避免 restored 再占 SharedImage
+      if (this.destroying) return
       // 阻止浏览器的默认处理行为。（浏览器对上下文丢失事件的默认行为是，不再触发上下文恢复事件，所以我们要阻止浏览器的默认行为）
       e.preventDefault()
-      // 重置program， 等恢复上下文后再重新初始化
-      this.program = undefined
     })
     this.ofs.addEventListener('webglcontextrestored', async () => {
+      if (this.destroying) {
+        logger.debug('[webglcontextrestored] skip during destroy')
+        return
+      }
       logger.debug('[webglcontextrestored]')
       this.initGlContext()
       await this.prepareShader()
@@ -99,10 +106,19 @@ export default class WglRender {
       this.canvas.height = ofs.height
     }
   }
-  public destroy() {
-    this.webglDestroy()
-    this.videoEntity.destroy()
-    this.renderCache.destroy()
+  public destroy(): Promise<void> {
+    return this.webglDestroy().finally(() => {
+      try {
+        this.videoEntity.destroy()
+      } catch (e) {
+        logger.debug('[destroy] videoEntity err', e)
+      }
+      try {
+        this.renderCache.destroy()
+      } catch (e) {
+        logger.debug('[destroy] renderCache err', e)
+      }
+    })
   }
 
   // public render(nextFPS: number) {
@@ -458,22 +474,95 @@ export default class WglRender {
     logger.debug('[Webgl]initGlContext, version=', this.version)
     // gl.enable(this.gl.STENCIL_TEST)
   }
-  private webglDestroy() {
-    if (this.gl) {
-      this.gl.clear(this.gl.COLOR_BUFFER_BIT)
-      const lose_context = this.gl.getExtension('WEBGL_lose_context')
-      if (lose_context) {
-        lose_context.loseContext()
-        logger.debug('lose_context')
-      }
-
-      this.gl = null
+  private removeCanvases() {
+    this.program = undefined
+    this.gl = null
+    if (this.canvas) {
+      this.canvas.remove()
+      this.canvas = undefined
     }
-    if (this.canvas) this.canvas.remove()
     if (this.ofs instanceof HTMLCanvasElement) {
       this.ofs.remove()
-      this.gl = null
       logger.debug('[destroy remove canvas]')
-    } else this.ofs = undefined
+    }
+    this.ofs = undefined as any
+  }
+
+  /**
+   * 立刻从 DOM 卸下可见 canvas（不 destroy GL）。
+   * Destroy All 时可并行调用，避免等 GPU flush 才一个个消失。
+   * canvas 脱离文档后 WebGL context 仍存活，后续 loseContext 照常。
+   */
+  public detachFromDom() {
+    this.isPlay = false
+    if (this.canvas?.parentNode) {
+      this.canvas.remove()
+    }
+    if (this.ofs instanceof HTMLCanvasElement && this.ofs.parentNode) {
+      this.ofs.remove()
+    }
+  }
+
+  /**
+   * 解绑 → loseContext → 等 webglcontextlost（或超时）→ 再卸 canvas。
+   * 避免 canvas 先卸而 compositor 仍持有 mailbox。
+   */
+  private webglDestroy(): Promise<void> {
+    this.isPlay = false
+    this.destroying = true
+    // 若尚未 detach，这里再卸一次（幂等）
+    this.detachFromDom()
+
+    if (!this.gl) {
+      this.removeCanvases()
+      return Promise.resolve()
+    }
+
+    const gl = this.gl
+    const target = this.ofs
+
+    try {
+      gl.bindTexture(gl.TEXTURE_2D, null)
+      gl.useProgram(null)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+    } catch (e) {
+      logger.debug('[webglDestroy] clear/unbind err', e)
+    }
+
+    const lose_context = gl.getExtension('WEBGL_lose_context')
+    if (!lose_context) {
+      this.removeCanvases()
+      return Promise.resolve()
+    }
+
+    return new Promise(resolve => {
+      let settled = false
+      const done = () => {
+        if (settled) return
+        settled = true
+        if (target && 'removeEventListener' in target) {
+          target.removeEventListener('webglcontextlost', onLost as EventListener)
+        }
+        this.removeCanvases()
+        resolve()
+      }
+      const onLost = () => {
+        logger.debug('[webglDestroy] contextlost received')
+        done()
+      }
+      if (target && 'addEventListener' in target) {
+        target.addEventListener('webglcontextlost', onLost as EventListener)
+      }
+      try {
+        lose_context.loseContext()
+        logger.debug('lose_context')
+      } catch (e) {
+        logger.debug('[webglDestroy] loseContext err', e)
+        done()
+        return
+      }
+      // 部分 WebView 不派发事件，超时兜底
+      setTimeout(done, 80)
+    })
   }
 }
