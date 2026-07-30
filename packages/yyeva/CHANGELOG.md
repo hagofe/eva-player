@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.4.0](https://github.com/hagofe/eva-player/compare/@hagoss/eva-player@2.3.0...@hagoss/eva-player@2.4.0) (2026-07-30)
+
+
+### Bug Fixes
+
+* **player:** destroy 改为异步并加入 GPU flush 与创建闸门 ([43d4828](https://github.com/hagofe/eva-player/commit/43d48283ce418a9a6c49dbfee24567bd411629bd))
+* **webgl:** destroy 时等待 contextlost，并支持 detachFromDom ([f02f643](https://github.com/hagofe/eva-player/commit/f02f643bfc4f46582afc24f39efd3dcedd48390d))
+
+
+### Features
+
+* 新增 waitForGpuFlush，用于 destroy 时的 GPU 屏障 ([15025ef](https://github.com/hagofe/eva-player/commit/15025ef43632b8778724a278c8a15e767e81919f))
+
+
+
+
+
 # 2.3.0 (2026-07-21)
 
 
