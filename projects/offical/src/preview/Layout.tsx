@@ -12,24 +12,26 @@ const config: ProLayoutProps = {
   // headerHeight: 48,
   menuRender: false,
   splitMenus: false,
-  title: 'YYEVA - 可插入动态元素的MP4动效播放器解决方案',
+  title: 'eva-player - 可插入动态元素的 MP4 动效播放器',
   headerRender: false,
   footerRender: () => (
     <div className="global-footer">
-      <p>Released under the Apache-2.0 License. </p>
-      <p>Copyright © 2022~2024 YYEVA. All rights reserved. </p>
-      <p className="site-info">
-        Powered by{' '}
-        <a href="https://github.com/ckken" target="_blank" rel="noreferrer">
-          Ken
+      <p>Released under the Apache-2.0 License.</p>
+      <p>
+        Based on{' '}
+        <a href="https://github.com/yylive/YYEVA-Web" target="_blank" rel="noreferrer">
+          YYEVA-Web
         </a>
-        、Compile with{' '}
+        . Maintained at{' '}
+        <a href="https://github.com/hagofe/eva-player" target="_blank" rel="noreferrer">
+          hagofe/eva-player
+        </a>
+        .
+      </p>
+      <p className="site-info">
+        Compile with{' '}
         <a href="https://empjs.dev/" target="_blank" rel="noreferrer">
           EMP v3.0
-        </a>
-        、 Animation Player{' '}
-        <a href="https://svga.yy.com/" target={'_blank'} rel="noreferrer">
-          E-SVGA
         </a>
       </p>
     </div>

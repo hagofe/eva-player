@@ -98,7 +98,7 @@ const Platform = () => (
           <Tooltip key="info" title="配置说明">
             <SettingOutlined
               onClick={() => {
-                window.open('https://github.com/hagofe/eva-player/tree/main/packages/yyeva', '_blank')
+                window.open('https://github.com/hagofe/eva-player/tree/main/packages/eva-player', '_blank')
               }}
             />
           </Tooltip>,

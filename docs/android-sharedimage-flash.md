@@ -163,10 +163,10 @@ Chromium **没有**「mailbox 已释放」的 JS 回调，只能用显示帧 + m
 
 | 路径 | 说明 |
 | --- | --- |
-| `packages/yyeva/src/player/index.ts` | `doDestroy` / flush / renderGeneration |
-| `packages/yyeva/src/index.ts` | inflight destroy 闸门、per-container pending |
-| `packages/yyeva/src/player/render/webgl/index.ts` | `detachFromDom` / `loseContext` / 等 contextlost |
-| `packages/yyeva/src/helper/utils.ts` | `waitForGpuFlush` |
+| `packages/eva-player/src/player/index.ts` | `doDestroy` / flush / renderGeneration |
+| `packages/eva-player/src/index.ts` | inflight destroy 闸门、per-container pending |
+| `packages/eva-player/src/player/render/webgl/index.ts` | `detachFromDom` / `loseContext` / 等 contextlost |
+| `packages/eva-player/src/helper/utils.ts` | `waitForGpuFlush` |
 
 ---
 

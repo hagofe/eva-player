@@ -1,7 +1,7 @@
 # YY-EVA <sup>baidu</sup> 🎁 
 > YYEVA 动效播放器 百度小程序 动态库
 ## 配置 
-相关配置与 [web配置](https://github.com/hagofe/eva-player/tree/main/packages/yyeva) 保持一致
+相关配置与 [web配置](https://github.com/hagofe/eva-player/tree/main/packages/eva-player) 保持一致
 
 ## 使用 
 ### app.js

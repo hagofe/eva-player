@@ -6,10 +6,10 @@
 [![License][license-src]][license-href]
 [![github][github-src]][github-href]
 
-> [!WARNING]
-> 这是一个fork项目，原项目地址：[https://github.com/yylive/YYEVA-Web](https://github.com/yylive/YYEVA-Web)
+> [!NOTE]
+> 本包基于 [YYEVA-Web](https://github.com/yylive/YYEVA-Web) fork。因原项目长期缺乏维护与更新，在此重新维护并持续迭代。
 >
-> 修改内容：修复了一些webgl的bug，构建修改为了tsdown
+> 相对上游的主要变更：修复部分 WebGL 问题、构建工具迁移至 tsdown 等。
 
 Language: [English](./README.en.md)
 
@@ -72,7 +72,7 @@ player.destroy() // destroy player
 | effects.fontColor  | 定义传入素材的字体颜色                                                                          |                                                                                                                                  |                                        |
 | effects.fontSize   | 定义传入素材的字体大小                                                                          |                                                                                                                                  |                                        |
 | checkTimeout       | 检查播放超时                                                                                    | `false`                                                                                                                          |                                        |
-| onRequestClickPlay | 微信 或者 `mute=false` 会触发这个事件，不定义则显示默认样式                                     | [类型](/blob/main/packages/yyeva/src/type/mix.ts#L173) [参考 clickPlayBtn](/blob/main/packages/yyeva/src/helper/polyfill.ts#L39) |                                        |
+| onRequestClickPlay | 微信 或者 `mute=false` 会触发这个事件，不定义则显示默认样式                                     | [类型](/blob/main/packages/eva-player/src/type/mix.ts#L173) [参考 clickPlayBtn](/blob/main/packages/eva-player/src/helper/polyfill.ts#L39) |                                        |
 
 ## 注意
 + 正式环境 确保 `logLevel` 为 `info` 避免内存泄露

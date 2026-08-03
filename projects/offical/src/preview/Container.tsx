@@ -19,7 +19,6 @@ import {GiftPlayer} from './player'
 import CodePreview from './player/CodePreview'
 import SelectVideo from './player/SelectVideo'
 import VideoMeta from './player/VideoMeta'
-import Author from './view/Author'
 import Platform from './view/Platform'
 import WhoUse from './view/WhoUse'
 // import Jcx from './view/Jcx'
@@ -60,13 +59,13 @@ const Page = () => {
 
   return (
     <PageContainer
-      subTitle="YY Effect Video Animate"
+      subTitle="MP4 Effect Video Animate"
       // content={<Content />}
       // extra={[<Jcx key={'jcx'} />]}
       title={
         <>
           <img className="logo" src="/logo.png" />
-          YYEVA
+          eva-player
         </>
       }
     >
@@ -84,7 +83,7 @@ const Page = () => {
           headerBordered
           loading={effect.effect && Object.keys(effect.effect).length === 0}
           extra={
-            <a href="https://github.com/hagofe/eva-player/tree/main/packages/yyeva" target="_blank" rel="noreferrer">
+            <a href="https://github.com/hagofe/eva-player/tree/main/packages/eva-player" target="_blank" rel="noreferrer">
               <SettingOutlined />
             </a>
           }
@@ -166,9 +165,6 @@ const Page = () => {
       </ProCard>
       <ProCard title="Platform" style={{marginTop: '24px'}} gutter={8} wrap ghost size="default" split={'vertical'}>
         <Platform />
-      </ProCard>
-      <ProCard title="Power By" style={{marginTop: '24px'}} gutter={8} wrap ghost size="default" split={'vertical'}>
-        <Author />
       </ProCard>
       <ProCard
         title="Who Use"
