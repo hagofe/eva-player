@@ -5,6 +5,11 @@
 [![License][license-src]][license-href]
 [![github][github-src]][github-href]
 
+> [!NOTE]
+> This package is a fork of [YYEVA-Web](https://github.com/yylive/YYEVA-Web). Because the upstream project has long lacked maintenance and updates, it is being actively maintained here.
+>
+> Notable changes vs upstream: WebGL fixes, build toolchain migrated to tsdown, and more.
+
 Language: [中文](./README.md)
 
 ## 📦 Install
@@ -66,7 +71,7 @@ player.destroy() // destroy player
 | effects.fontColor  | define the font color of the effects material                                                                              |                                                                                                                                                                                                                |          |
 | effects.fontSize   | define the font size of the effects material                                                                               |                                                                                                                                                                                                                |          |
 | checkTimeout       | check play timeout                                                                                                         | `false`                                                                                                                                                                                                        |          |
-| onRequestClickPlay | triggered when the video cannot be played automatically, such as WeChat or "mute=false"                                    | [type](https://github.com/hagofe/eva-player/blob/main/packages/yyeva/src/type/mix.ts#L173) </br> [refer to clickPlayBtn](https://github.com/hagofe/eva-player/blob/main/packages/yyeva/src/helper/polyfill.ts#L39) |          |
+| onRequestClickPlay | triggered when the video cannot be played automatically, such as WeChat or "mute=false"                                    | [type](https://github.com/hagofe/eva-player/blob/main/packages/eva-player/src/type/mix.ts#L173) </br> [refer to clickPlayBtn](https://github.com/hagofe/eva-player/blob/main/packages/eva-player/src/helper/polyfill.ts#L39) |          |
 
 ## attention
 + make sure `logLevel` is `info` to avoid memory leaks in production environments.

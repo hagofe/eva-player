@@ -1,5 +1,5 @@
 {
-  "name": "yyeva-workspace",
+  "name": "eva-player-workspace",
   "private": true,
   "scripts": {
     "dev": "pnpm --parallel --filter=@hagoss/eva-player --filter=offical dev",
