@@ -1,39 +1,17 @@
 {
   "compilerOptions": {
-    "types": [
-      "@webgpu/types",
-      "node"
-    ],
-    "experimentalDecorators": true,
-    "baseUrl": ".",
-    "target": "ESNext",
+    "target": "ES2020",
     "module": "ESNext",
-    "lib": [
-      "DOM",
-      "DOM.Iterable",
-      "ESNext",
-      "webworker"
-    ],
-    "paths": {
-      "src/*": [
-        "src/*"
-      ]
-    },
-    "allowJs": true,
+    "moduleResolution": "Bundler",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
-    "strict": false,
-    "forceConsistentCasingInFileNames": true,
-    "moduleResolution": "node",
     "resolveJsonModule": true,
-    "isolatedModules": false
+    "forceConsistentCasingInFileNames": true
   },
-  "include": [
-    "src",
-    "tsdown.config.ts"
-  ],
-  "exclude": [
-    "node_modules"
-  ]
+  "include": ["src", "tests", "tsdown.config.ts", "vitest.config.ts"],
+  "exclude": ["node_modules", "dist"]
 }

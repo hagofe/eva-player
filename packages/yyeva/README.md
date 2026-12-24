@@ -6,122 +6,176 @@
 [![License][license-src]][license-href]
 [![github][github-src]][github-href]
 
-> [!WARNING]
-> 这是一个fork项目，原项目地址：[https://github.com/yylive/YYEVA-Web](https://github.com/yylive/YYEVA-Web)
->
-> 修改内容：修复了一些webgl的bug，构建修改为了tsdown
+> 零运行时依赖、面向移动端低端 GPU 加固的高性能双通道透明 MP4（YYEVA / VAP）播放器（v3.0.0）。
 
 Language: [English](./README.en.md)
 
-## 📦安装
+## 核心特性（v3.0.0）
+
+- **零运行时依赖 & 按需分包**：移除 `zlib.es`，ES2020 构建目标（Chromium 67 / iOS 13），`sideEffects: false`，全子路径 ESM + CJS + 严格 `.d.mts`/`.d.cts`，SSR 安全（零顶层 `window`/`document`/`navigator` 访问）。
+- **PowerVR / 低端移动 GPU WebGL1 零拷贝加固**：固定 WebGL1 上下文（`depth: false, stencil: false, antialias: false, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false`）、1×1 透明初始纹理、`gl.RGBA + texSubImage2D`、Shader 内 Y 轴翻转（关闭 `UNPACK_FLIP_Y`/`PREMULTIPLY`）、默认 `alphaMode: 'premultiplied'` + `min(rgb, vec3(a))` 防 H.264 透明噪点、`readyState >= 2 && !seeking` 双护栏、零每帧 `gl.getParameter()`、以及 `presentLastFrame()` 冻帧保活。
+- **同上下文切源复用 & 作用域化 Android SharedImage 屏障**：同一 `EvaPlayer` 实例反复 `load(nextSrc)` 复用当前 WebGL1 上下文，彻底避免切源闪屏与 GPU 显存 ANR；卸载销毁时按 `<canvas>` 粒度执行 GPU flush 屏障后再无条件释放 `<video>` 硬件 `MediaCodec`（`removeAttribute('src'); load(); remove()`）。
+- **按需懒加载动态图文与 Canvas2D 降级**：纯双通道播放零拉入动态图文、MP4 元数据解析或 Canvas2D 代码；仅在传入 `effects`/`slots`/`dataUrl` 或 `parseMeta: true` 时并行懒加载 `effects/runtime`（固定 Program 2 遮罩四边形硬件混合 + 纯 Canvas `measureText` 二分缩放/截断）；仅在 WebGL1 不可用或连续 `webglcontextlost` 时按需加载 `Canvas2DRenderer`。
+- **6 个清晰子路径**：按需隔离纯元数据解析、外部 `<video>` 渲染器、单上下文多目标共享舞台、可选有界 IndexedDB 存储与 v2 兼容层。
+
+## 安装
+
 ```shell
-npm i @hagoss/eva-player
-# or
-yarn add @hagoss/eva-player
-# or
 pnpm add @hagoss/eva-player
+# or
+npm i @hagoss/eva-player
 ```
-## 💿使用
-```typescript
-import {yyEva,YYEvaType} from '@hagoss/eva-player'
-let player:YYEvaType = await yyEva({
-	container,// Html Element
-	videoUrl,// Video Url
-	effects: {
-	  // 自定义字体信息 fontStyle参考https://www.w3schools.com/jsref/canvas_font.asp
-	  text1: {text: '自定义text1', fontStyle: '18px Microsoft YaHei', fontColor: '#ff0000'},
-          text2: {text: '自定义text2', fontStyle: '20px Microsoft YaHei', fontColor: 'green'},
-        },
-	// Events
-	onStart(){},
-	onStop(){},
-	onEnd(){},
-	onLoopCount(args){},
-	onPause(){},
-	onResume(){},
-	onProcess(){},
-	onError(){},
+
+## 6 个子路径一览
+
+| 子路径 | 主要导出 | 适用场景 |
+| --- | --- | --- |
+| `@hagoss/eva-player` | `createEvaPlayer`, `preloadEva`, `evictEvaCache`, `isHevcSupported`, `EvaError`, `isEvaError`, `toEvaError` | 默认 v3 播放器（含同上下文换源、动态槽位、自动降级与内存 LRU） |
+| `@hagoss/eva-player/meta` | `inspectEvaBuffer`, `parseEvaMeta`, `normalizeVapMeta`, `fetchEvaMeta` | **100% 零 DOM** MP4 盒遍历（O(1) 跳过 `mdat`，`Blob.slice()` 仅读 <0.5% 字节，优先原生 `DecompressionStream('deflate')` + 懒加载纯 TS Inflate） |
+| `@hagoss/eva-player/renderers` | `createWebGLRenderer`, `createCanvas2DRenderer`, `createAutoRenderer` | 绑定外部自管 `<video>`（如帧级预览/对比工具台），`destroy()` 不触碰调用方 `<video>` |
+| `@hagoss/eva-player/stage` | `createEvaStage` | 单 WebGL1 上下文多目标共享舞台（URL 去重 `<video>`/纹理池、`zOrder`、画布内 `fallback`、`IntersectionObserver` 离屏策略、`resumeAll()`） |
+| `@hagoss/eva-player/storage-idb` | `createIndexedDbStorage` | 可选有界 LRU IndexedDB 持久化适配器（通过 `storage` 注入） |
+| `@hagoss/eva-player/compat` | `yyEva`, `wechatPolyfill` | v2 平滑过渡兼容层（保留默认 `alphaDirection: 'left'`、旧 `mode` → CSS `object-fit`、微信与夸克/UC/百度/X5 适配） |
+
+## 快速开始
+
+### 1. 基础播放与同上下文切源
+
+```ts
+import { createEvaPlayer, preloadEva } from '@hagoss/eva-player'
+
+const canvas = document.querySelector<HTMLCanvasElement>('#eva')!
+const player = createEvaPlayer(canvas, {
+  loop: true,
+  muted: true,
+  alphaDirection: 'right',
+  alphaMode: 'premultiplied',
+  afterEnd: 'last-frame',
 })
-player.start() // start player
-player.stop() // pause player
-player.destroy() // destroy player
-```
-## 配置
-| 选项               | 作用                                                                                            | 默认值                                                                                                                           | 必填                                   |
-| ------------------ | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| videoUrl           | mp4地址                                                                                         |                                                                                                                                  | *                                      |
-| hevcUrl            | mp4地址 [hevc、h265]                                                                            | 不支持h265会降级到h264                                                                                                           |                                        |
-| loop               | 是否循环、循环次数                                                                              | true                                                                                                                             |                                        |
-| videoID            | 适配微信等需要预先声明的容器,否则需要重复点击授权                                               |                                                                                                                                  |                                        |
-| mode               | 显示方式 横竖屏                                                                                 | 根据父容器等比缩放                                                                                                               |                                        |
-| container          | html对象 推荐 div                                                                               |                                                                                                                                  | *                                      |
-| fps                | 礼物播放动画帧数                                                                                | 根据素材获取                                                                                                                     |                                        |
-| usePrefetch        | 是否边播边下载、带Key素材默认开启                                                               | true                                                                                                                             |                                        |
-| useBitmap          | 利用bitmap代替 img element                                                                      | true                                                                                                                             |                                        |
-| useAccurate        | 启用 requestVideoFrameCallback,自降级                                                           | false                                                                                                                            | ，开启后在个别安卓手机可能出现卡顿现象 |
-| useVideoDBCache    | indexdb 缓存视频                                                                                | true                                                                                                                             |                                        |
-| useFrameCache      | 缓存视频帧                                                                                      | 5                                                                                                                                |                                        |
-| useOfsRender       | 利用多canvas渲染                                                                                | true                                                                                                                             |                                        |
-| mute               | 静音播放、根据环境自动调整                                                                      | true                                                                                                                             |                                        |
-| alphaDirection     | 非带Key视频，适配alpha 位置                                                                     | `alphaDirection`                                                                                                                 |                                        |
-| renderType         | 渲染模式、canvas2d 带Key模式开发中                                                              | `canvas2d`                                                                                                                       |                                        |
-| resizeCanvas       | canvas 显示方式, 'percent' -- 铺满, 'percentW'- 横向铺满, 'percentH' - 垂直铺满, 'size'- 不缩放 | `width 100%` `height 100%`                                                                                                       |                                        |
-| logLevel           | 日志级别                                                                                        | `info`                                                                                                                           |                                        |
-| showPlayerInfo     | 是否控制台显示播放状态                                                                          |                                                                                                                                  |                                        |
-| effects            | 根据素材传入相应的素材内容                                                                      |                                                                                                                                  |                                        |
-| effects.fontColor  | 定义传入素材的字体颜色                                                                          |                                                                                                                                  |                                        |
-| effects.fontSize   | 定义传入素材的字体大小                                                                          |                                                                                                                                  |                                        |
-| checkTimeout       | 检查播放超时                                                                                    | `false`                                                                                                                          |                                        |
-| onRequestClickPlay | 微信 或者 `mute=false` 会触发这个事件，不定义则显示默认样式                                     | [类型](/blob/main/packages/yyeva/src/type/mix.ts#L173) [参考 clickPlayBtn](/blob/main/packages/yyeva/src/helper/polyfill.ts#L39) |                                        |
 
-## 注意
-+ 正式环境 确保 `logLevel` 为 `info` 避免内存泄露
+player.on('start', () => console.log('first frame painted'))
+player.on('autoplayBlocked', (err) => console.warn('needs user gesture', err.code))
 
-## 兼容性
-综合测试 整理了主流的手机 通过情况 [详细](https://github.com/hagofe/eva-player/blob/main/docs/device.md)
-
-### 微信 WEB & H5
-> IOS 与安卓都需要设置 `videoID` 避免重复授权点击 如:
-
-```javascript
-yyeva({
-	videoID: 'yyeva_full_screen_position'
+await player.load('https://cdn.example.com/gift-a.mp4', {
+  effects: {
+    nick: { text: 'Player1', color: '#ffffff', overflow: 'zoom' },
+    avatar: { src: 'https://cdn.example.com/avatar.png', scaleMode: 'cover' },
+  },
 })
-...
-yyeva({
-	videoID: 'yyeva_right_top_position'
+await player.play()
+
+// 同上下文切源：复用 WebGL1 上下文，自动释放旧 <video> 解码器
+await player.load({
+  src: 'https://cdn.example.com/gift-b.mp4',
+  hevcSrc: 'https://cdn.example.com/gift-b-hevc.mp4',
 })
-```
-#### IOS
-微信 ios 已经验证通过，可以自动播放
+const outcome = await player.playOnce({ timeoutMs: 8000 })
+if (outcome.status === 'ended') {
+  console.log('completed')
+}
 
-兼容ios微信，需要在`WeixinJSBridgeReady`微信h5内置事件中，提前创建`video`,并且预设`id` 
-```javascript
-    document.addEventListener('WeixinJSBridgeReady', () => {
-        window.yyeva_wx_is_ready = true //告诉 yyeva ios wchat 已经 ready
-        const video = document.createElement('video')
-        video.setAttribute('id', 'YYEVA_VIDEO_ID')
-        document.body.appendChild(video)
-        video.style.visibility = 'hidden'
-    })
-```
-或者引用 eva-player 的兼容方法 实现 [demo](https://github.com/hagofe/eva-player/blob/main/projects/es5-demo/src/App.tsx#L3) 如： 
-```js
-import {wechatPolyfill} from '@hagoss/eva-player'
-wechatPolyfill.initVideoIDPosition(['yyeva_right_top_position', 'yyeva_full_screen_position'])
+// 播放中热更新动态槽位，不重载视频
+await player.updateEffects({ nick: 'Player2' })
+
+await preloadEva('https://cdn.example.com/gift-c.mp4', { mode: 'http' })
+await player.destroy()
 ```
 
-#### 安卓
-微信安卓 需要手动点击 触发授权, 可根据 `onRequestClickPlay` 事件进行自定义 `点击事件` 提示
+### 2. 单上下文多目标共享舞台（`/stage`）
 
-### UC & 夸克 
-多礼物同时播放存在 卡顿问题，正在推进解决,临时解决可以通过队列错峰播放!
+```ts
+import { createEvaStage } from '@hagoss/eva-player/stage'
 
-### 微信小程序 
-[NPM 安装包](https://www.npmjs.com/package/yyeva-wechat)
+const stage = createEvaStage(stageCanvas, {
+  positioning: 'local',
+  offscreenPolicy: 'pause-decode',
+  maxFps: 30,
+})
 
+const handle = stage.register({
+  src: 'https://cdn.example.com/pet.mp4',
+  target: slotElement,
+  zOrder: 10,
+  fit: 'contain',
+  fallback: { src: 'https://cdn.example.com/pet-static.png' },
+})
 
-<!-- Badged -->
+handle.update({ zOrder: 20 })
+stage.resumeAll() // 用户手势触发时批量恢复播放
+handle.unregister()
+await stage.destroy()
+```
+
+### 3. 零 DOM 元数据解析（`/meta`）与外部 `<video>` 渲染（`/renderers`）
+
+```ts
+import { inspectEvaBuffer, parseEvaMeta } from '@hagoss/eva-player/meta'
+import { createAutoRenderer } from '@hagoss/eva-player/renderers'
+
+// 零 DOM 上传校验（Node / Worker / 浏览器通用）
+const summary = inspectEvaBuffer(await file.arrayBuffer())
+const meta = summary.hasEmbeddedMeta ? await parseEvaMeta(file) : null
+
+// 外部 <video> 帧级渲染（destroy 不修改 externalVideo）
+const renderer = createAutoRenderer(canvas, { alphaDirection: 'right' })
+renderer.bind(externalVideo, meta)
+renderer.render({ forceUpload: true })
+await renderer.destroy()
+```
+
+### 4. 可选持久化缓存（`/storage-idb`）
+
+```ts
+import { createEvaPlayer } from '@hagoss/eva-player'
+import { createIndexedDbStorage } from '@hagoss/eva-player/storage-idb'
+
+const storage = createIndexedDbStorage({ maxEntries: 20, maxBytes: 32 * 1024 * 1024 })
+const player = createEvaPlayer(canvas, { storage })
+```
+
+## 核心配置项（`EvaPlayerOptions`）
+
+| 选项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `loop` | `boolean \| number` | `true` | `true` / `0` 无限循环，`false` / `1` 单次，`n > 1` 播放 `n` 次 |
+| `afterEnd` | `'last-frame' \| 'first-frame' \| 'clear'` | `'last-frame'` | 有限播放结束后的画面行为 |
+| `initialFrame` | `'none' \| 'first'` | `'none'` | 加载完成未播前是否渲染第 0 帧 |
+| `endFrame` | `number \| null` | `null` | 提前停止/回环的目标帧号 |
+| `muted` | `boolean` | `true` | 是否静音播放；非静音受限时触发 `autoplayBlocked` |
+| `alphaDirection` | `'right' \| 'left'` | `'right'` | 无内嵌元数据时 Alpha 通道位置（v2 默认 `'left'`） |
+| `alphaMode` | `'premultiplied' \| 'straight'` | `'premultiplied'` | 颜色通道预乘模式 |
+| `renderer` | `'auto' \| 'webgl' \| 'canvas2d'` | `'auto'` | 渲染后端策略；`'auto'` 优先 WebGL1 并按需降级 Canvas2D |
+| `maxFps` | `number \| null` | `null` | 可选帧率上限 |
+| `syncIntrinsicSize` | `boolean` | `true` | 自动将 `<canvas>` 固有像素同步为展示尺寸，布局交由 CSS `object-fit` |
+| `loadTimeoutMs` | `number` | `30000` | 媒体加载超时（毫秒） |
+| `fallbackPolicy` | `{ maxContextLosses?, contextLossWindowMs?, fallbackToCanvas2D? }` | `2 次 / 窗口降级` | WebGL 上下文丢失降级策略 |
+| `storage` | `EvaStorageAdapter \| false` | `false` | 可选外部二进制缓存适配器（如 `createIndexedDbStorage()`） |
+
+## 从 v2 迁移
+
+1. **零改动平滑过渡**：将主入口导入切换为 `@hagoss/eva-player/compat`，即可继续使用 `yyEva()` 与 `wechatPolyfill`（保持旧版默认 `alphaDirection: 'left'`、旧 `mode` 映射与可变 `onStart`/`onEnd`/`onError` 回调），并自动获得底层 WebGL1 零拷贝与 `MediaCodec` 清理收益：
+
+```ts
+import { wechatPolyfill, yyEva } from '@hagoss/eva-player/compat'
+
+await wechatPolyfill.wxReady()
+const player = await yyEva({
+  container,
+  videoUrl,
+  alphaDirection: 'left',
+  loop: true,
+})
+player.start()
+await player.destroy()
+```
+
+2. **主要破坏性变更（v2 → v3）**：
+   - 主入口导出改为纯 v3 API（`createEvaPlayer`），`yyEva` / `wechatPolyfill` 及微信/夸克/UC/百度/X5 适配移至 `@hagoss/eva-player/compat`。
+   - 主入口默认 `alphaDirection: 'right'`、`muted: true`、`alphaMode: 'premultiplied'`。
+   - 删除已废弃的 WebGPU 渲染器、`useFrameCache`、`useOfsRender`、`videoID` DOM 复用及默认无界 `useVideoDBCache`（改为可选 `@hagoss/eva-player/storage-idb`）。
+   - 架构决策详情见 [ADR-0001](../../docs/adr/0001-webgl1-dual-shader-and-bundle-architecture.md) 与 [Android SharedImage 闪屏说明](../../docs/android-sharedimage-flash.md)。
+
+<!-- Badges -->
 
 [npm-version-src]: https://img.shields.io/npm/v/@hagoss/eva-player?style=flat&colorA=18181B&colorB=F0DB4F
 [npm-version-href]: https://npmjs.com/package/@hagoss/eva-player

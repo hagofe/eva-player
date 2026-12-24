@@ -1,7 +1,9 @@
 {
   "name": "@hagoss/eva-player",
-  "version": "2.4.0",
-  "description": "mp4 gift player",
+  "version": "3.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "description": "High-performance dual-channel transparent MP4 (YYEVA/VAP) player",
   "files": [
     "dist"
   ],
@@ -38,8 +40,9 @@
     "url": "git+https://github.com/hagofe/eva-player.git",
     "directory": "packages/yyeva"
   },
-  "main": "dist/index.cjs",
-  "types": "dist/index.d.cts",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
   "exports": {
     ".": {
       "import": {
@@ -50,22 +53,71 @@
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
       }
+    },
+    "./meta": {
+      "import": {
+        "types": "./dist/meta.d.mts",
+        "default": "./dist/meta.mjs"
+      },
+      "require": {
+        "types": "./dist/meta.d.cts",
+        "default": "./dist/meta.cjs"
+      }
+    },
+    "./renderers": {
+      "import": {
+        "types": "./dist/renderers.d.mts",
+        "default": "./dist/renderers.mjs"
+      },
+      "require": {
+        "types": "./dist/renderers.d.cts",
+        "default": "./dist/renderers.cjs"
+      }
+    },
+    "./stage": {
+      "import": {
+        "types": "./dist/stage.d.mts",
+        "default": "./dist/stage.mjs"
+      },
+      "require": {
+        "types": "./dist/stage.d.cts",
+        "default": "./dist/stage.cjs"
+      }
+    },
+    "./storage-idb": {
+      "import": {
+        "types": "./dist/storage-idb.d.mts",
+        "default": "./dist/storage-idb.mjs"
+      },
+      "require": {
+        "types": "./dist/storage-idb.d.cts",
+        "default": "./dist/storage-idb.cjs"
+      }
+    },
+    "./compat": {
+      "import": {
+        "types": "./dist/compat.d.mts",
+        "default": "./dist/compat.mjs"
+      },
+      "require": {
+        "types": "./dist/compat.d.cts",
+        "default": "./dist/compat.cjs"
+      }
     }
   },
   "scripts": {
     "dev": "tsdown --watch",
-    "build": "tsdown"
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "author": "Ken",
   "license": "Apache-2.0",
-  "dependencies": {
-    "zlib.es": "^0.6.0"
-  },
   "devDependencies": {
     "@types/node": "^22.10.6",
-    "@types/offscreencanvas": "^2019.6.4",
-    "@webgpu/types": "^0.1.42",
     "tsdown": "^0.22.12",
-    "typescript": "^5.1.3"
+    "typescript": "^5.9.3",
+    "vite": "^8.2.2",
+    "vitest": "^5.0.4"
   }
 }

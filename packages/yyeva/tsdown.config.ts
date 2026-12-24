@@ -1,23 +1,23 @@
-import {createRequire} from 'node:module'
-import {defineConfig} from 'tsdown'
-
-const require = createRequire(import.meta.url)
-const pkg = require('./package.json') as {version: string}
+import { defineConfig } from 'tsdown'
 
 const isDev = process.argv.includes('--watch') || process.argv.includes('-w')
-const env = isDev ? 'dev' : 'prod'
 
 export default defineConfig({
-  entry: ['./src/index.ts'],
+  entry: {
+    index: './src/index.ts',
+    meta: './src/meta/index.ts',
+    renderers: './src/renderers/index.ts',
+    stage: './src/stage.ts',
+    'storage-idb': './src/storageIdb.ts',
+    compat: './src/compat.ts',
+  },
   format: ['esm', 'cjs'],
-  target: 'esnext',
+  target: 'es2020',
+  platform: 'browser',
   outDir: 'dist',
+  fixedExtension: true,
   clean: true,
   dts: true,
   sourcemap: true,
   minify: !isDev,
-  define: {
-    'process.env.ENV': JSON.stringify(env),
-    'process.env.PKGVERSION': JSON.stringify(pkg.version),
-  },
 })
