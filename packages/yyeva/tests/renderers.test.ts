@@ -51,10 +51,14 @@ interface GlCallLog {
   enabledVertexAttribs: Set<number>
   disabledVertexAttribCalls: number[]
   loseContextCalls: number
+  visibilityAtLoseContext: Array<string | undefined>
   clearCalls: number
 }
 
-function createMockWebGL1(canvas: MockCanvas, opts: { fireLostOnLoseContext?: boolean } = {}) {
+function createMockWebGL1(
+  canvas: MockCanvas,
+  opts: { fireLostOnLoseContext?: boolean; hasLoseContextExt?: boolean; onLoseContext?: () => void } = {}
+) {
   const log: GlCallLog = {
     contextType: null,
     contextAttrs: undefined,
@@ -80,6 +84,7 @@ function createMockWebGL1(canvas: MockCanvas, opts: { fireLostOnLoseContext?: bo
     enabledVertexAttribs: new Set<number>(),
     disabledVertexAttribCalls: [],
     loseContextCalls: 0,
+    visibilityAtLoseContext: [],
     clearCalls: 0,
   }
 
@@ -253,10 +258,12 @@ function createMockWebGL1(canvas: MockCanvas, opts: { fireLostOnLoseContext?: bo
       return 16
     },
     getExtension(name: string) {
-      if (name === 'WEBGL_lose_context') {
+      if (name === 'WEBGL_lose_context' && opts.hasLoseContextExt !== false) {
         return {
           loseContext() {
             log.loseContextCalls += 1
+            log.visibilityAtLoseContext.push(canvas.style?.visibility)
+            opts.onLoseContext?.()
             if (fireLost) {
               canvas.dispatchEvent(createMockEvent('webglcontextlost'))
             }
@@ -433,6 +440,7 @@ function createMockEvent(type: string): MockEvent {
 interface MockCanvas {
   width: number
   height: number
+  style: Record<string, string>
   __surface: PixelSurface
   __glLog?: GlCallLog
   __ctx2dLog?: Mock2DContextLog
@@ -450,6 +458,8 @@ function createMockCanvas(
     allowWebGL?: boolean
     allow2D?: boolean
     fireLostOnLoseContext?: boolean
+    hasLoseContextExt?: boolean
+    onLoseContext?: () => void
     width?: number
     height?: number
   } = {}
@@ -464,6 +474,7 @@ function createMockCanvas(
   let cached2D: ReturnType<typeof createMock2DContext> | null = null
 
   const canvas: MockCanvas = {
+    style: {},
     get width() {
       return surfaceRef.current.width
     },
@@ -493,7 +504,11 @@ function createMockCanvas(
       getContextCalls.push({ type, attrs })
       if (type === 'webgl') {
         if (!allowWebGL) return null
-        const mockGl = createMockWebGL1(canvas, { fireLostOnLoseContext: opts.fireLostOnLoseContext })
+        const mockGl = createMockWebGL1(canvas, {
+          fireLostOnLoseContext: opts.fireLostOnLoseContext,
+          hasLoseContextExt: opts.hasLoseContextExt,
+          onLoseContext: opts.onLoseContext,
+        })
         mockGl.log.contextType = type
         mockGl.log.contextAttrs = attrs
         canvas.__glLog = mockGl.log
@@ -1455,5 +1470,55 @@ describe('glKernel reusable primitives & extended edge cases', () => {
     r2d.clear()
     expect(r2d.presentLastFrame()).toBe(false)
     await r2d.destroy()
+  })
+
+  it('hides canvas before calling ext.loseContext() to prevent Chromium sad-face flash, and preserves visibility on alreadyLost/null-ext/Canvas2D fallback', async () => {
+    // (a) Normal WebGL destroy sets canvas.style.visibility = 'hidden' synchronously BEFORE ext.loseContext()
+    let observedInCallback: string | undefined
+    const canvasA = createMockCanvas({
+      onLoseContext() {
+        observedInCallback = canvasA.style.visibility
+      },
+    })
+    canvasA.style.visibility = 'visible'
+    const rendererA = createWebGLRenderer(canvasA as unknown as HTMLCanvasElement, {
+      gpuFlushStrategy: 'none',
+    })
+    await rendererA.destroy()
+    expect(canvasA.__glLog!.loseContextCalls).toBe(1)
+    expect(observedInCallback).toBe('hidden')
+    expect(canvasA.__glLog!.visibilityAtLoseContext).toEqual(['hidden'])
+    expect(canvasA.style.visibility).toBe('hidden')
+
+    // (b1) destroyGlKernel with alreadyLost: true MUST NOT touch canvas.style.visibility
+    const canvasB = createMockCanvas()
+    canvasB.style.visibility = 'visible'
+    const kernelB = createGlKernel(canvasB as unknown as HTMLCanvasElement)!
+    await destroyGlKernel(kernelB, { alreadyLost: true, resetCanvasSize: false })
+    expect(canvasB.__glLog!.loseContextCalls).toBe(0)
+    expect(canvasB.style.visibility).toBe('visible')
+
+    // (b2) destroyGlKernel when WEBGL_lose_context extension is null MUST NOT touch canvas.style.visibility
+    const canvasNoExt = createMockCanvas({ hasLoseContextExt: false })
+    canvasNoExt.style.visibility = 'visible'
+    const kernelNoExt = createGlKernel(canvasNoExt as unknown as HTMLCanvasElement)!
+    await destroyGlKernel(kernelNoExt)
+    expect(canvasNoExt.__glLog!.loseContextCalls).toBe(0)
+    expect(canvasNoExt.style.visibility).toBe('visible')
+
+    // (b3) createAutoRenderer 2x context-lost fallback (disposeWebGLForFallback -> alreadyLost: true) MUST NOT hide Canvas2D canvas
+    const canvasFallback = createMockCanvas({ allowWebGL: true, allow2D: true })
+    canvasFallback.style.visibility = 'visible'
+    const autoRenderer = createAutoRenderer(canvasFallback as unknown as HTMLCanvasElement, {
+      maxContextLosses: 2,
+      contextLossWindowMs: 5_000,
+      gpuFlushStrategy: 'none',
+    })
+    canvasFallback.dispatchEvent(createMockEvent('webglcontextlost'))
+    canvasFallback.dispatchEvent(createMockEvent('webglcontextrestored'))
+    canvasFallback.dispatchEvent(createMockEvent('webglcontextlost'))
+    expect(autoRenderer.backend).toBe('canvas2d')
+    expect(canvasFallback.style.visibility).toBe('visible')
+    await autoRenderer.destroy()
   })
 })

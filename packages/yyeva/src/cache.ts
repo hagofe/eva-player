@@ -148,9 +148,11 @@ export function createMemoryCache(options: EvaMemoryCacheOptions = {}): EvaMemor
     if (!blob) {
       const res = await fetch(key)
       if (!res.ok) throw new EvaError('LOAD_FAILED', `HTTP ${res.status}`, {src: key})
-      const ab = await res.arrayBuffer()
-      if (st) Promise.resolve(st.set(key, ab)).catch(() => {})
-      blob = new Blob([ab], {type: 'video/mp4'})
+      if (st) {
+        const ab = await res.arrayBuffer()
+        Promise.resolve(st.set(key, ab)).catch(() => {})
+        blob = new Blob([ab], {type: 'video/mp4'})
+      } else blob = await res.blob()
     }
     const entry: CacheEntry = {
       key,

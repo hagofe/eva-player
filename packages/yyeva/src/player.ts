@@ -343,10 +343,10 @@ export function createEvaPlayer(canvas: HTMLCanvasElement, options: EvaPlayerOpt
       video,
       videoSrc,
       t => {
-        if (status !== 'playing' || suspended || !video) return
+        if (status !== 'playing' || suspended || !video) return false
         if (natLoop() && prevT > 0.1 && t + 0.05 < prevT) emit('loop', {count: ++loopsDone})
         prevT = t
-        if (!renderNow(true, t)) return
+        if (!renderNow(true, t)) return false
         if (!started) {
           started = true
           emit('start', undefined)
@@ -362,7 +362,8 @@ export function createEvaPlayer(canvas: HTMLCanvasElement, options: EvaPlayerOpt
           durationMs: dur,
         })
         const ef = endF()
-        if (ef !== null && !video.seeking && f >= ef) onCycle()
+        if (ef !== null && status === 'playing' && !suspended && video && !video.seeking && f >= ef) onCycle()
+        return true
       },
       () => {
         if (status === 'playing' && !suspended) onCycle()
@@ -372,6 +373,7 @@ export function createEvaPlayer(canvas: HTMLCanvasElement, options: EvaPlayerOpt
         fail(e)
       },
       () => cfg.maxFps,
+      !started,
     )
   }
 
@@ -483,7 +485,16 @@ export function createEvaPlayer(canvas: HTMLCanvasElement, options: EvaPlayerOpt
           hUrl = r.hevcUrl
         } else await rP
         guard()
-        const lv = await loadManagedVideo(canvas, url, hUrl, cfg.muted, natLoop(), ac.signal, cfg.loadTimeoutMs)
+        const lv = await loadManagedVideo(
+          canvas,
+          url,
+          hUrl,
+          cfg.muted,
+          natLoop(),
+          ac.signal,
+          cfg.loadTimeoutMs,
+          cfg.initialFrame === 'first',
+        )
         nVid = lv.video
         guard()
         const ad = srcDir ?? cfg.alphaDirection

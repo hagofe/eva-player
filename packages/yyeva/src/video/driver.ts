@@ -106,6 +106,7 @@ export async function loadManagedVideo(
   loop: boolean,
   sig: AbortSignal | undefined,
   ms: number,
+  requireFirstFrame = true,
 ): Promise<{readonly video: HTMLVideoElement; readonly usedHevc: boolean; readonly src: string}> {
   const doc = canvas.ownerDocument ?? (typeof document !== 'undefined' ? document : null)
   if (!doc?.createElement) throw mkErr('RENDERER_UNAVAILABLE')
@@ -119,7 +120,7 @@ export async function loadManagedVideo(
     waitVideo(
       v,
       u,
-      () => v.readyState >= 2,
+      () => v.readyState >= 2 || (!requireFirstFrame && !usedHevc && v.readyState >= 1 && v.videoWidth > 0),
       ['loadeddata', 'canplay', 'loadedmetadata'],
       sig,
       ms,
@@ -177,10 +178,11 @@ export async function seekVideo(v: HTMLVideoElement, sec: number, src: string, s
 export function startVideoLoop(
   v: HTMLVideoElement,
   src: string,
-  onTick: (t: number) => void,
+  onTick: (t: number) => boolean,
   onEnded: () => void,
   onError: (e: EvaError) => void,
   getMaxFps: () => number | null,
+  immediate = true,
 ): void {
   stopVideoLoop(v)
   let run = true,
@@ -213,6 +215,12 @@ export function startVideoLoop(
     }
     for (const o of offs) o()
   })
+  const paint = (now: number, t: number) => {
+    if (onTick(t) === false) return
+    drawn = true
+    lastTs = now
+    lastT = t
+  }
   const next = () => {
     if (!run) return
     if (canVfc)
@@ -231,13 +239,10 @@ export function startVideoLoop(
     const mf = getMaxFps(),
       md = mf && mf > 0 ? 1000 / mf : 0,
       t = mt ?? v.currentTime ?? 0
-    if ((!drawn || canVfc || Math.abs(t - lastT) > 1e-6) && (!drawn || md <= 0 || now - lastTs >= md)) {
-      drawn = true
-      lastTs = now
-      lastT = t
-      onTick(t)
-    }
+    if ((!drawn || canVfc || Math.abs(t - lastT) > 1e-6) && (!drawn || md <= 0 || now - lastTs >= md)) paint(now, t)
     next()
   }
+  if (immediate && v.readyState >= 2 && !v.seeking)
+    paint(typeof performance !== 'undefined' ? performance.now() : Date.now(), v.currentTime || 0)
   next()
 }

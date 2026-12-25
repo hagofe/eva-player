@@ -763,7 +763,6 @@ export function createEvaStage(canvas: HTMLCanvasElement, options?: EvaStageOpti
               img.onerror = null
               img.removeAttribute?.('src')
             }
-            canvas.style.visibility = origVis
             if (positioning === 'viewport') {
               canvas.style.transform = origTransform
               canvas.style.height = origHeight

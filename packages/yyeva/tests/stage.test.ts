@@ -798,6 +798,7 @@ describe('@hagoss/eva-player/stage', () => {
     expect(env.canvas.width).toBe(0)
     expect(env.canvas.height).toBe(0)
     expect(env.glLog.loseContextCalls).toBe(1)
+    expect(env.canvas.style.visibility).toBe('hidden')
   })
 
   it('draws targets sorted by zOrder and respects handle.update for zOrder, alphaDirection, alphaMode, and fit', async () => {
@@ -1312,6 +1313,7 @@ describe('@hagoss/eva-player/stage', () => {
 
   it('hands fallback back to DOM when fallback image fails (onerror or texImage2D error), guards 0x0 IO rootBounds, sets playsinline, and restores viewport canvas styles on destroy', async () => {
     env = setupStageEnv()
+    env.canvas.style.visibility = 'visible'
     env.canvas.style.transform = 'none'
     env.canvas.style.height = '100%'
     const stage = createEvaStage(env.canvas as unknown as HTMLCanvasElement, {
@@ -1375,6 +1377,7 @@ describe('@hagoss/eva-player/stage', () => {
     await stage.destroy()
     expect(env.videos[1].removedSrcAttr).toBe(true)
     expect(env.videos[1].removed).toBe(true)
+    expect(env.canvas.style.visibility).toBe('hidden')
     expect(env.canvas.style.transform).toBe('none')
     expect(env.canvas.style.height).toBe('100%')
   })

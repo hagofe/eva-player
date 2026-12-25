@@ -223,6 +223,7 @@ export function destroyGlKernel(k: GlKernel, o: DestroyGlKernelOptions = {}): Pr
         }
         const tm = setTimeout(done, 80)
         c.addEventListener?.(CONTEXT_LOST_EVENT, done)
+        if (c.style) c.style.visibility = 'hidden'
         try {
           ext.loseContext()
         } catch {

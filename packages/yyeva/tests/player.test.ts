@@ -774,23 +774,25 @@ describe('createEvaPlayer core lifecycle & same-context load()', () => {
       expect(h.createdVideos[i].loadCount).toBeGreaterThanOrEqual(2)
     }
 
-    // start emits ONLY after first valid frame is actually painted
+    // With readyState >= 2, play() immediately paints Frame 0 and emits start + frame:0
+    // before any rVFC/rAF fires; subsequent frames do NOT re-emit start
     const events: string[] = []
     player.on('start', () => events.push('start'))
     player.on('frame', f => events.push(`frame:${f.frame}`))
 
     await player.play()
     expect(player.status).toBe('playing')
-    expect(events).toEqual([]) // Not painted yet!
+    expect(events).toEqual(['start', 'frame:0'])
+    expect(h.stats().drawArraysCount).toBe(1)
 
     const activeVideo = h.createdVideos[9]
     activeVideo.advanceFrame(0.033, 16)
-    expect(events).toEqual(['start', 'frame:1'])
-    expect(h.stats().drawArraysCount).toBe(1)
+    expect(events).toEqual(['start', 'frame:0', 'frame:1'])
+    expect(h.stats().drawArraysCount).toBe(2)
 
     // Subsequent frame does NOT re-emit start
     activeVideo.advanceFrame(0.066, 32)
-    expect(events).toEqual(['start', 'frame:1', 'frame:2'])
+    expect(events).toEqual(['start', 'frame:0', 'frame:1', 'frame:2'])
 
     await player.destroy()
     expect(player.status).toBe('disposed')
@@ -1558,11 +1560,13 @@ describe('createEvaPlayer loops, endFrame, playOnce, frozen frames, autoplay & f
     const frames: number[] = []
     player.on('frame', f => frames.push(f.frame))
     await player.play()
+    expect(frames).toEqual([0])
     const v = h.createdVideos[0]
-    v.advanceFrame(0.0, 100)
-    v.advanceFrame(0.0, 250)
-    v.advanceFrame(0.05, 150)
-    v.advanceFrame(0.1, 220)
+    const t0 = performance.now()
+    v.advanceFrame(0.0, t0 + 10)
+    v.advanceFrame(0.0, t0 + 150)
+    v.advanceFrame(0.05, t0 + 30)
+    v.advanceFrame(0.1, t0 + 120)
     expect(frames).toEqual([0, 3])
     await player.destroy()
   })
@@ -1668,5 +1672,249 @@ describe('createEvaPlayer loops, endFrame, playOnce, frozen frames, autoplay & f
       vi.doUnmock('../src/renderers/canvas2d')
       vi.doUnmock('../src/effects/runtime')
     }
+  })
+
+  it('resolves load() on loadedmetadata (readyState=1, videoWidth>0) for initialFrame="none", while initialFrame="first" and hevcSrc wait for readyState >= 2', async () => {
+    // 1. initialFrame: 'none' resolves on loadedmetadata once readyState >= 1 && videoWidth > 0
+    const h1 = createPlayerHarness({ autoReady: false })
+    const p1 = createEvaPlayer(h1.canvas, { initialFrame: 'none' })
+    let resolved1 = false
+    const load1 = p1.load('https://cdn.example.com/meta-only.mp4').then(m => {
+      resolved1 = true
+      return m
+    })
+    while (h1.createdVideos.length < 1) await Promise.resolve()
+    const v1 = h1.createdVideos[0]
+    const v1El = v1.el as unknown as { readyState: number; videoWidth: number; videoHeight: number; duration: number }
+    // readyState=1 with videoWidth=0 must NOT resolve prematurely
+    v1El.readyState = 1
+    v1El.videoWidth = 0
+    v1El.videoHeight = 0
+    v1El.duration = 2
+    v1.emit('loadedmetadata')
+    await new Promise(r => setTimeout(r, 5))
+    expect(resolved1).toBe(false)
+
+    // readyState=1 with videoWidth>0 resolves immediately on loadedmetadata (no loadeddata needed)
+    v1El.videoWidth = 640
+    v1El.videoHeight = 360
+    v1.emit('loadedmetadata')
+    const meta1 = await load1
+    expect(resolved1).toBe(true)
+    expect(meta1.size).toEqual({ width: 320, height: 360 })
+    expect(meta1.durationMs).toBe(2000)
+    expect(p1.status).toBe('ready')
+    expect(h1.stats().drawArraysCount).toBe(0)
+    await p1.destroy()
+
+    // 2. initialFrame: 'first' still waits for readyState >= 2
+    const h2 = createPlayerHarness({ autoReady: false })
+    const p2 = createEvaPlayer(h2.canvas, { initialFrame: 'first' })
+    let resolved2 = false
+    const load2 = p2.load('https://cdn.example.com/first-frame.mp4').then(m => {
+      resolved2 = true
+      return m
+    })
+    while (h2.createdVideos.length < 1) await Promise.resolve()
+    const v2 = h2.createdVideos[0]
+    const v2El = v2.el as unknown as { readyState: number; videoWidth: number; videoHeight: number; duration: number }
+    v2El.readyState = 1
+    v2El.videoWidth = 640
+    v2El.videoHeight = 360
+    v2El.duration = 2
+    v2.emit('loadedmetadata')
+    await new Promise(r => setTimeout(r, 5))
+    expect(resolved2).toBe(false)
+
+    v2El.readyState = 2
+    v2.emit('loadeddata')
+    await load2
+    expect(resolved2).toBe(true)
+    expect(h2.stats().drawArraysCount).toBe(1)
+    await p2.destroy()
+
+    // 3. hevcSrc (when HEVC supported) still waits for readyState >= 2 even with initialFrame: 'none'
+    vi.resetModules()
+    const h3 = createPlayerHarness({
+      autoReady: false,
+      onVideoCreated(v) {
+        ;(v.el as unknown as { canPlayType: (m: string) => string }).canPlayType = (m: string) =>
+          m.includes('hvc1') ? 'probably' : ''
+      },
+    })
+    const { createEvaPlayer: createFresh } = await import('../src/index')
+    const p3 = createFresh(h3.canvas, { initialFrame: 'none' })
+    let resolved3 = false
+    const load3 = p3
+      .load({ src: 'https://cdn.example.com/h264.mp4', hevcSrc: 'https://cdn.example.com/hevc.mp4' })
+      .then(m => {
+        resolved3 = true
+        return m
+      })
+    while (h3.createdVideos.length < 1) await Promise.resolve()
+    const v3 = h3.createdVideos[0]
+    const v3El = v3.el as unknown as { readyState: number; videoWidth: number; videoHeight: number; duration: number }
+    v3El.readyState = 1
+    v3El.videoWidth = 640
+    v3El.videoHeight = 360
+    v3El.duration = 2
+    v3.emit('loadedmetadata')
+    await new Promise(r => setTimeout(r, 5))
+    expect(resolved3).toBe(false)
+
+    v3El.readyState = 2
+    v3.emit('loadeddata')
+    const meta3 = await load3
+    expect(resolved3).toBe(true)
+    expect(meta3.isHevc).toBe(true)
+    await p3.destroy()
+  })
+
+  it('paints Frame 0 and emits start + frame immediately on play() when readyState >= 2, guards AUTOPLAY_BLOCKED, defers when not paintable, and avoids duplicate frames on resume/unsuspend', async () => {
+    // 1. Immediate Frame-0 paint on readyState >= 2 before any rVFC/rAF fires, and zero duplicates on resume/unsuspend
+    const h1 = createPlayerHarness()
+    const p1 = createEvaPlayer(h1.canvas, { loop: true })
+    await p1.load('https://cdn.example.com/immediate.mp4')
+    const events1: string[] = []
+    p1.on('start', () => events1.push('start'))
+    p1.on('frame', f => events1.push(`frame:${f.frame}`))
+
+    await p1.play()
+    expect(events1).toEqual(['start', 'frame:0'])
+    expect(h1.stats().drawArraysCount).toBe(1)
+
+    // pause -> resume and suspend -> unsuspend do NOT emit duplicate frame events
+    h1.createdVideos[0].advanceFrame(0.5, 16)
+    expect(events1).toEqual(['start', 'frame:0', 'frame:15'])
+    p1.pause()
+    await p1.resume()
+    expect(events1).toEqual(['start', 'frame:0', 'frame:15'])
+    p1.suspend()
+    await p1.unsuspend()
+    expect(events1).toEqual(['start', 'frame:0', 'frame:15'])
+    h1.createdVideos[0].advanceFrame(0.533, 32)
+    expect(events1).toEqual(['start', 'frame:0', 'frame:15', 'frame:16'])
+    await p1.destroy()
+
+    // 2. AUTOPLAY_BLOCKED with readyState >= 2 emits neither start nor frame and paints 0 frames
+    const h2 = createPlayerHarness()
+    const p2 = createEvaPlayer(h2.canvas, { muted: false })
+    await p2.load('https://cdn.example.com/blocked.mp4')
+    h2.createdVideos[0].setPlayResult(() =>
+      Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }))
+    )
+    const events2: string[] = []
+    p2.on('start', () => events2.push('start'))
+    p2.on('frame', f => events2.push(`frame:${f.frame}`))
+    await expect(p2.play()).rejects.toSatisfy((e: unknown) => isEvaError(e) && e.code === 'AUTOPLAY_BLOCKED')
+    expect(events2).toEqual([])
+    expect(h2.stats().drawArraysCount).toBe(0)
+    await p2.destroy()
+
+    // 3. If readyState >= 2 but renderNow() returns false (e.g. videoWidth === 0), drawn is NOT latched
+    // so the very first actual paintable rAF tick still paints Frame 0 at t=0
+    const h3 = createPlayerHarness({ useRVFC: false, autoReady: false })
+    const p3 = createEvaPlayer(h3.canvas)
+    const load3 = p3.load('https://cdn.example.com/zero-w.mp4')
+    while (h3.createdVideos.length < 1) await Promise.resolve()
+    const v3 = h3.createdVideos[0]
+    const v3El = v3.el as unknown as { readyState: number; videoWidth: number; videoHeight: number; duration: number }
+    v3El.readyState = 2
+    v3El.videoWidth = 0
+    v3El.videoHeight = 360
+    v3El.duration = 2
+    v3.emit('loadeddata')
+    await load3
+
+    const events3: string[] = []
+    p3.on('start', () => events3.push('start'))
+    p3.on('frame', f => events3.push(`frame:${f.frame}`))
+    await p3.play()
+    expect(events3).toEqual([])
+    expect(h3.stats().drawArraysCount).toBe(0)
+
+    // Once videoWidth becomes valid at the same currentTime=0, rAF paints Frame 0 cleanly
+    v3El.videoWidth = 640
+    v3.advanceFrame(0, 16)
+    expect(events3).toEqual(['start', 'frame:0'])
+    expect(h3.stats().drawArraysCount).toBe(1)
+    await p3.destroy()
+  })
+
+  it('completes cleanly on immediate Frame-0 paint when endFrame === 0 with readyState >= 2 without scheduling orphan callbacks', async () => {
+    // 1. rVFC path with loop: false & endFrame: 0
+    const h1 = createPlayerHarness({ useRVFC: true })
+    const p1 = createEvaPlayer(h1.canvas, { loop: false, endFrame: 0 })
+    await p1.load('https://cdn.example.com/ef0.mp4')
+    const rvfcSpy = vi.spyOn(
+      h1.createdVideos[0].el as unknown as { requestVideoFrameCallback: (...args: unknown[]) => number },
+      'requestVideoFrameCallback'
+    )
+    const events1: string[] = []
+    p1.on('start', () => events1.push('start'))
+    p1.on('frame', f => events1.push(`frame:${f.frame}`))
+    p1.on('end', () => events1.push('end'))
+
+    await p1.play()
+    expect(events1).toEqual(['start', 'frame:0', 'end'])
+    expect(p1.status).toBe('ended')
+    expect(h1.stats().drawArraysCount).toBeGreaterThanOrEqual(1)
+    expect(rvfcSpy).not.toHaveBeenCalled()
+    await p1.destroy()
+
+    // 2. rAF path with playOnce({ endFrame: 0 })
+    const h2 = createPlayerHarness({ useRVFC: false })
+    const rafSpy = vi.fn(() => 999)
+    vi.stubGlobal('requestAnimationFrame', rafSpy)
+    const p2 = createEvaPlayer(h2.canvas)
+    await p2.load('https://cdn.example.com/ef0-raf.mp4')
+    const outcome = await p2.playOnce({ endFrame: 0 })
+    expect(outcome).toEqual({ status: 'ended' })
+    expect(p2.status).toBe('ended')
+    expect(rafSpy).not.toHaveBeenCalled()
+    await p2.destroy()
+  })
+
+  it('cache fetchEntry uses res.blob() directly when no storage adapter is configured and res.arrayBuffer() when storage is set', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:eva-direct')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+
+    let blobCalls = 0
+    let abCalls = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        blob: async () => {
+          blobCalls += 1
+          return new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'video/mp4' })
+        },
+        arrayBuffer: async () => {
+          abCalls += 1
+          return new Uint8Array([1, 2, 3, 4]).buffer
+        },
+      }))
+    )
+
+    const cache = createMemoryCache({ maxEntries: 4, maxBytes: 1024 })
+    const l1 = await cache.acquire('https://cdn.example.com/no-storage.mp4', { parseMeta: false })
+    expect(blobCalls).toBe(1)
+    expect(abCalls).toBe(0)
+    expect(l1.blob.size).toBe(4)
+    l1.release()
+
+    const stored = new Map<string, ArrayBuffer | Blob>()
+    const storage: EvaStorageAdapter = {
+      get: async k => stored.get(k) ?? null,
+      set: async (k, v) => { stored.set(k, v) },
+      delete: async k => { stored.delete(k) },
+    }
+    const l2 = await cache.acquire('https://cdn.example.com/with-storage.mp4', { parseMeta: false, storage })
+    expect(blobCalls).toBe(1)
+    expect(abCalls).toBe(1)
+    expect(stored.get('https://cdn.example.com/with-storage.mp4')).toBeInstanceOf(ArrayBuffer)
+    l2.release()
+    cache.evict()
   })
 })
