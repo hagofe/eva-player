@@ -1,6 +1,6 @@
 {
   "name": "@hagoss/eva-player",
-  "version": "3.0.0-alpha.1",
+  "version": "3.0.0-alpha.2",
   "type": "module",
   "sideEffects": false,
   "description": "High-performance dual-channel transparent MP4 (YYEVA/VAP) player",

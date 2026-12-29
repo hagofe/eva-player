@@ -2,6 +2,8 @@ name: Publish
 
 on:
   push:
+    branches:
+      - 'feat/v3-redesign'
     tags:
       - 'v*'
       - '@hagoss/eva-player@*'
@@ -10,6 +12,10 @@ on:
 permissions:
   contents: read
   id-token: write
+
+concurrency:
+  group: publish-eva-player-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -67,13 +73,38 @@ jobs:
             }
           "
 
-      - name: Publish to npm
+      - name: Resolve publish target
+        id: target
         working-directory: packages/yyeva
         run: |
           PKG_VERSION=$(node -p "require('./package.json').version")
+          echo "version=${PKG_VERSION}" >> "$GITHUB_OUTPUT"
+
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF_TYPE}" = "branch" ]; then
+            if ! echo "${PKG_VERSION}" | grep -q -- "-alpha"; then
+              echo "Branch push version ${PKG_VERSION} is not an alpha prerelease; skipping auto-alpha publish."
+              echo "should_publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if npm view "@hagoss/eva-player@${PKG_VERSION}" version --registry=https://registry.npmjs.org/ >/dev/null 2>&1; then
+              echo "@hagoss/eva-player@${PKG_VERSION} is already published on npm; skipping auto-alpha publish."
+              echo "should_publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "dist_tag=alpha" >> "$GITHUB_OUTPUT"
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           if echo "${PKG_VERSION}" | grep -q "-"; then
             DIST_TAG=$(echo "${PKG_VERSION}" | sed -E 's/.*-([a-zA-Z0-9]+).*/\1/')
-            npm publish --access public --tag "${DIST_TAG}" --ignore-scripts
+            echo "dist_tag=${DIST_TAG}" >> "$GITHUB_OUTPUT"
           else
-            npm publish --access public --ignore-scripts
+            echo "dist_tag=latest" >> "$GITHUB_OUTPUT"
           fi
+          echo "should_publish=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to npm via OIDC
+        if: steps.target.outputs.should_publish == 'true'
+        working-directory: packages/yyeva
+        run: npm publish --access public --tag "${{ steps.target.outputs.dist_tag }}" --ignore-scripts
