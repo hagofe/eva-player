@@ -1,0 +1,79 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+      - '@hagoss/eva-player@*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          version: 10
+          run_install: false
+
+      # Node 24 ships npm >= 11.5 required for OIDC Trusted Publishing.
+      # Do NOT set registry-url here: setup-node would write an empty
+      # _authToken=${NODE_AUTH_TOKEN} line that blocks OIDC exchange.
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Verify tag matches package.json version
+        if: github.ref_type == 'tag'
+        run: |
+          PKG_VERSION=$(node -p "require('./packages/yyeva/package.json').version")
+          if [ "${GITHUB_REF_NAME}" != "v${PKG_VERSION}" ] && [ "${GITHUB_REF_NAME}" != "@hagoss/eva-player@${PKG_VERSION}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${PKG_VERSION}"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Type-check
+        run: pnpm --filter @hagoss/eva-player typecheck
+
+      - name: Test
+        run: pnpm --filter @hagoss/eva-player test
+
+      - name: Build package
+        run: pnpm --filter @hagoss/eva-player build
+
+      - name: Verify zero anim-stage import in root entry
+        run: |
+          node -e "
+            const fs = require('fs');
+            for (const f of ['packages/yyeva/dist/index.mjs', 'packages/yyeva/dist/index.cjs']) {
+              const txt = fs.readFileSync(f, 'utf8');
+              if (txt.includes('anim-stage')) {
+                console.error('Unexpected anim-stage import in ' + f);
+                process.exit(1);
+              }
+            }
+          "
+
+      - name: Publish to npm
+        working-directory: packages/yyeva
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if echo "${PKG_VERSION}" | grep -q "-"; then
+            DIST_TAG=$(echo "${PKG_VERSION}" | sed -E 's/.*-([a-zA-Z0-9]+).*/\1/')
+            npm publish --access public --tag "${DIST_TAG}" --ignore-scripts
+          else
+            npm publish --access public --ignore-scripts
+          fi

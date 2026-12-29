@@ -1,6 +1,6 @@
 {
   "name": "@hagoss/eva-player",
-  "version": "3.0.0-alpha.0",
+  "version": "3.0.0-alpha.1",
   "type": "module",
   "sideEffects": false,
   "description": "High-performance dual-channel transparent MP4 (YYEVA/VAP) player",
@@ -8,7 +8,8 @@
     "dist"
   ],
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "maintainers": [
     {
@@ -113,6 +114,9 @@
   },
   "author": "Ken",
   "license": "Apache-2.0",
+  "dependencies": {
+    "@hagoss/anim-stage": "^0.1.0"
+  },
   "devDependencies": {
     "@types/node": "^22.10.6",
     "tsdown": "^0.22.12",

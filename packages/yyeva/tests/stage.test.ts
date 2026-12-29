@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EvaError } from '../src/error'
-import { createEvaStage } from '../src/stage'
-import type { EvaStageSlotSnapshot, EvaStageStats } from '../src/types'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {EvaError} from '../src/error'
+import {createEvaStage} from '../src/stage'
+import type {EvaStageSlotSnapshot, EvaStageStats} from '../src/types'
 
 // ---------------------------------------------------------------------------
 // Observable Browser + WebGL1 Stage Test Harness (Node Vitest)
@@ -20,11 +20,11 @@ interface DrawCallRecord {
 interface MockStageGlLog {
   contextType: string | null
   contextAttrs: WebGLContextAttributes | undefined
-  pixelStoreCalls: Array<{ pname: number; param: number | boolean }>
+  pixelStoreCalls: Array<{pname: number; param: number | boolean}>
   enabledCaps: number[]
   blendFuncs: Array<[number, number]>
-  texImage2DCalls: Array<{ args: unknown[]; texture: object | null }>
-  texSubImage2DCalls: Array<{ source: unknown; texture: object | null }>
+  texImage2DCalls: Array<{args: unknown[]; texture: object | null}>
+  texSubImage2DCalls: Array<{source: unknown; texture: object | null}>
   getParameterCalls: number
   createdTextures: object[]
   deletedTextures: object[]
@@ -59,7 +59,7 @@ interface MockElement {
   getBoundingClientRect(): DOMRectReadOnly
   addEventListener(type: string, cb: (e: unknown) => void): void
   removeEventListener(type: string, cb: (e: unknown) => void): void
-  dispatchEvent(event: { type: string; preventDefault?: () => void }): void
+  dispatchEvent(event: {type: string; preventDefault?: () => void}): void
 }
 
 interface MockVideoElement extends MockElement {
@@ -261,7 +261,7 @@ function createMockVideo(): MockVideoElement {
   return video
 }
 
-function createStageGlMock(canvas: MockCanvasElement, opts: { failCreate?: boolean } = {}) {
+function createStageGlMock(canvas: MockCanvasElement, opts: {failCreate?: boolean} = {}) {
   const log: MockStageGlLog = {
     contextType: null,
     contextAttrs: undefined,
@@ -289,7 +289,8 @@ function createStageGlMock(canvas: MockCanvasElement, opts: { failCreate?: boole
   let currentViewport: [number, number, number, number] = [0, 0, 0, 0]
   let currentScissor: [number, number, number, number] = [0, 0, 0, 0]
   const uniformNames = new WeakMap<object, string>()
-  let lastStatic = 0
+  const programUniforms = new WeakMap<object, Set<string>>()
+  let currentProgram: object | null = null
   let lastPremul = 0
   let lastRgbUv: [number, number, number, number] = [0, 0, 1, 1]
   let lastAlphaUv: [number, number, number, number] = [0, 0, 1, 1]
@@ -322,7 +323,7 @@ function createStageGlMock(canvas: MockCanvasElement, opts: { failCreate?: boole
     COLOR_BUFFER_BIT: 0x4000,
 
     createShader(type: number) {
-      const s = { id: nextId++, kind: 'shader', type }
+      const s = {id: nextId++, kind: 'shader', type}
       log.createdShaders.push(s)
       return s
     },
@@ -335,7 +336,8 @@ function createStageGlMock(canvas: MockCanvasElement, opts: { failCreate?: boole
       log.deletedShaders.push(s)
     },
     createProgram() {
-      const p = { id: nextId++, kind: 'program' }
+      const p = {id: nextId++, kind: 'program'}
+      programUniforms.set(p, new Set())
       log.createdPrograms.push(p)
       return p
     },
@@ -344,12 +346,14 @@ function createStageGlMock(canvas: MockCanvasElement, opts: { failCreate?: boole
     getProgramParameter() {
       return true
     },
-    useProgram() {},
+    useProgram(program: object | null) {
+      currentProgram = program
+    },
     deleteProgram(p: object) {
       log.deletedPrograms.push(p)
     },
     createBuffer() {
-      const b = { id: nextId++, kind: 'buffer' }
+      const b = {id: nextId++, kind: 'buffer'}
       log.createdBuffers.push(b)
       return b
     },
@@ -359,7 +363,7 @@ function createStageGlMock(canvas: MockCanvasElement, opts: { failCreate?: boole
       log.deletedBuffers.push(b)
     },
     createTexture() {
-      const t = { id: nextId++, kind: 'texture' }
+      const t = {id: nextId++, kind: 'texture'}
       log.createdTextures.push(t)
       return t
     },
@@ -372,10 +376,10 @@ function createStageGlMock(canvas: MockCanvasElement, opts: { failCreate?: boole
       if (t) log.deletedTextures.push(t)
     },
     pixelStorei(pname: number, param: number | boolean) {
-      log.pixelStoreCalls.push({ pname, param })
+      log.pixelStoreCalls.push({pname, param})
     },
     texImage2D(...args: unknown[]) {
-      log.texImage2DCalls.push({ args, texture: boundTexture })
+      log.texImage2DCalls.push({args, texture: boundTexture})
     },
     texSubImage2D(
       _target: number,
@@ -384,24 +388,25 @@ function createStageGlMock(canvas: MockCanvasElement, opts: { failCreate?: boole
       _y: number,
       _format: number,
       _type: number,
-      source: unknown
+      source: unknown,
     ) {
-      log.texSubImage2DCalls.push({ source, texture: boundTexture })
+      log.texSubImage2DCalls.push({source, texture: boundTexture})
     },
     getAttribLocation() {
       return 0
     },
     enableVertexAttribArray() {},
+    disableVertexAttribArray() {},
     vertexAttribPointer() {},
-    getUniformLocation(_p: object, name: string) {
-      const loc = { id: nextId++, name }
+    getUniformLocation(program: object, name: string) {
+      programUniforms.get(program)?.add(name)
+      const loc = {id: nextId++, name}
       uniformNames.set(loc, name)
       return loc
     },
     uniform1i() {},
     uniform1f(loc: object | null, value: number) {
       const name = loc ? uniformNames.get(loc) : ''
-      if (name === 'u_static') lastStatic = value
       if (name === 'u_premultiplied') lastPremul = value
     },
     uniform4f(loc: object | null, a: number, b: number, c: number, d: number) {
@@ -425,11 +430,12 @@ function createStageGlMock(canvas: MockCanvasElement, opts: { failCreate?: boole
     clearColor() {},
     clear() {},
     drawArrays() {
+      const uniforms = currentProgram && programUniforms.get(currentProgram)
       log.draws.push({
         texture: boundTexture,
         viewport: [...currentViewport],
         scissor: [...currentScissor],
-        isStatic: lastStatic > 0.5,
+        isStatic: !!uniforms && uniforms.has('u_tex') && uniforms.has('u_uv') && !uniforms.has('u_alpha'),
         premultiplied: lastPremul > 0.5,
         rgbUv: [...lastRgbUv],
         alphaUv: [...lastAlphaUv],
@@ -448,11 +454,11 @@ function createStageGlMock(canvas: MockCanvasElement, opts: { failCreate?: boole
           loseContext() {
             log.loseContextCalls += 1
             contextLost = true
-            canvas.dispatchEvent({ type: 'webglcontextlost', preventDefault() {} })
+            canvas.dispatchEvent({type: 'webglcontextlost', preventDefault() {}})
           },
           restoreContext() {
             contextLost = false
-            canvas.dispatchEvent({ type: 'webglcontextrestored' })
+            canvas.dispatchEvent({type: 'webglcontextrestored'})
           },
         }
       }
@@ -492,15 +498,17 @@ interface StageTestEnv {
   now: number
   stepFrame(deltaMs?: number): void
   ioObservers: Array<{
-    callback: (entries: Array<{ target: unknown; isIntersecting: boolean; rootBounds?: { width: number; height: number } | null }>) => void
+    callback: (
+      entries: Array<{target: unknown; isIntersecting: boolean; rootBounds?: {width: number; height: number} | null}>,
+    ) => void
     observed: Set<unknown>
     disconnected: boolean
   }>
-  emitIntersection(target: unknown, isIntersecting: boolean, rootBounds?: { width: number; height: number } | null): void
+  emitIntersection(target: unknown, isIntersecting: boolean, rootBounds?: {width: number; height: number} | null): void
   cleanup(): void
 }
 
-function setupStageEnv(opts: { failGl?: boolean; disableIO?: boolean } = {}): StageTestEnv {
+function setupStageEnv(opts: {failGl?: boolean; disableIO?: boolean} = {}): StageTestEnv {
   const body = createMockElement('body', makeRect(0, 0, 800, 600))
   const videos: MockVideoElement[] = []
   const images: MockImageElement[] = []
@@ -577,10 +585,16 @@ function setupStageEnv(opts: { failGl?: boolean; disableIO?: boolean } = {}): St
   }
 
   class MockIntersectionObserver {
-    callback: (entries: Array<{ target: unknown; isIntersecting: boolean; rootBounds?: { width: number; height: number } | null }>) => void
+    callback: (
+      entries: Array<{target: unknown; isIntersecting: boolean; rootBounds?: {width: number; height: number} | null}>,
+    ) => void
     observed = new Set<unknown>()
     disconnected = false
-    constructor(cb: (entries: Array<{ target: unknown; isIntersecting: boolean; rootBounds?: { width: number; height: number } | null }>) => void) {
+    constructor(
+      cb: (
+        entries: Array<{target: unknown; isIntersecting: boolean; rootBounds?: {width: number; height: number} | null}>,
+      ) => void,
+    ) {
       this.callback = cb
       ioObservers.push(this)
     }
@@ -609,7 +623,7 @@ function setupStageEnv(opts: { failGl?: boolean; disableIO?: boolean } = {}): St
   vi.stubGlobal('cancelAnimationFrame', (id: number) => {
     rafQueue.delete(id)
   })
-  vi.stubGlobal('performance', { now: () => now })
+  vi.stubGlobal('performance', {now: () => now})
   if (opts.disableIO) {
     vi.stubGlobal('IntersectionObserver', undefined)
   } else {
@@ -623,7 +637,7 @@ function setupStageEnv(opts: { failGl?: boolean; disableIO?: boolean } = {}): St
     height: 600,
     getContext: () => null,
   }
-  const { log: glLog, setContextLost } = createStageGlMock(canvas, { failCreate: opts.failGl })
+  const {log: glLog, setContextLost} = createStageGlMock(canvas, {failCreate: opts.failGl})
 
   return {
     canvas,
@@ -640,10 +654,10 @@ function setupStageEnv(opts: { failGl?: boolean; disableIO?: boolean } = {}): St
       docHidden = v
     },
     fireDocEvent(type: string) {
-      for (const cb of [...(docListeners.get(type) ?? [])]) cb({ type })
+      for (const cb of [...(docListeners.get(type) ?? [])]) cb({type})
     },
     fireWinEvent(type: string) {
-      for (const cb of [...(winListeners.get(type) ?? [])]) cb({ type })
+      for (const cb of [...(winListeners.get(type) ?? [])]) cb({type})
     },
     rafQueue,
     get now() {
@@ -656,10 +670,10 @@ function setupStageEnv(opts: { failGl?: boolean; disableIO?: boolean } = {}): St
       for (const [, cb] of pending) cb(now)
     },
     ioObservers,
-    emitIntersection(target: unknown, isIntersecting: boolean, rootBounds?: { width: number; height: number } | null) {
+    emitIntersection(target: unknown, isIntersecting: boolean, rootBounds?: {width: number; height: number} | null) {
       for (const io of ioObservers) {
         if (!io.disconnected && io.observed.has(target)) {
-          io.callback([{ target, isIntersecting, rootBounds }])
+          io.callback([{target, isIntersecting, rootBounds}])
         }
       }
     },
@@ -691,7 +705,7 @@ describe('@hagoss/eva-player/stage', () => {
   })
 
   it('throws EvaError(RENDERER_UNAVAILABLE) when WebGL1 context is unavailable', () => {
-    env = setupStageEnv({ failGl: true })
+    env = setupStageEnv({failGl: true})
     expect(() => createEvaStage(env!.canvas as unknown as HTMLCanvasElement)).toThrow(EvaError)
     try {
       createEvaStage(env!.canvas as unknown as HTMLCanvasElement)
@@ -738,10 +752,10 @@ describe('@hagoss/eva-player/stage', () => {
       onStateChange: s => statesB.push(s),
     })
 
-    // URL deduplication: 2 targets -> 1 <video> and 1 resource WebGLTexture (+1 kernel base texture = 2)
+    // Both targets share one video and one video texture.
     expect(env.videos).toHaveLength(1)
-    expect(env.glLog.createdTextures).toHaveLength(2)
-    expect(stage.getStats()).toMatchObject({ videos: 1, targets: 2, lost: false })
+    expect(env.glLog.createdTextures).toHaveLength(1)
+    expect(stage.getStats()).toMatchObject({videos: 1, targets: 2, lost: false})
 
     const video = env.videos[0]
     expect(video.muted).toBe(true)
@@ -756,8 +770,8 @@ describe('@hagoss/eva-player/stage', () => {
 
     expect(env.glLog.texImage2DCalls.length).toBe(seededTexImageCalls + 1)
     expect(env.glLog.draws).toHaveLength(2)
-    expect(statesA.at(-1)).toEqual({ status: 'playing', composited: true, canvasOwnsFallback: false })
-    expect(statesB.at(-1)).toEqual({ status: 'playing', composited: true, canvasOwnsFallback: false })
+    expect(statesA.at(-1)).toEqual({status: 'playing', composited: true, canvasOwnsFallback: false})
+    expect(statesB.at(-1)).toEqual({status: 'playing', composited: true, canvasOwnsFallback: false})
 
     // Second decoded frame -> texSubImage2D (single upload for 2 targets)
     video.currentTime = 0.2
@@ -775,7 +789,7 @@ describe('@hagoss/eva-player/stage', () => {
     expect(stage.getStats().targets).toBe(1)
 
     // Unregister last target: unconditional <video> teardown + gl.deleteTexture
-    const videoTex = env.glLog.createdTextures[1]
+    const videoTex = env.glLog.createdTextures[0]
     hB.unregister()
     expect(video.cancelledVfcHandles.length).toBeGreaterThan(0)
     expect(video.onplaying).toBeNull()
@@ -786,7 +800,7 @@ describe('@hagoss/eva-player/stage', () => {
     expect(video.loadCalls).toBeGreaterThan(0)
     expect(video.removed).toBe(true)
     expect(env.glLog.deletedTextures).toContain(videoTex)
-    expect(stage.getStats()).toMatchObject({ videos: 0, targets: 0 })
+    expect(stage.getStats()).toMatchObject({videos: 0, targets: 0})
 
     // Destroy tears down kernel resources idempotently
     await stage.destroy()
@@ -853,8 +867,8 @@ describe('@hagoss/eva-player/stage', () => {
     expect(draw1.premultiplied).toBe(false)
 
     // Dynamically invert zOrder & switch frontEl to contain + right + premultiplied
-    hFront.update({ zOrder: 1, fit: 'contain', alphaDirection: 'right', alphaMode: 'premultiplied' })
-    hBack.update({ zOrder: 20 })
+    hFront.update({zOrder: 1, fit: 'contain', alphaDirection: 'right', alphaMode: 'premultiplied'})
+    hBack.update({zOrder: 20})
     env.glLog.draws.length = 0
     env.stepFrame()
 
@@ -885,17 +899,18 @@ describe('@hagoss/eva-player/stage', () => {
       target: el as unknown as HTMLElement,
     })
     markVideoReady(env.videos[0], 0.1, 200, 100)
-
-    ;(window as unknown as { scrollX: number; scrollY: number }).scrollX = 12
-    ;(window as unknown as { scrollX: number; scrollY: number }).scrollY = 34
+    ;(window as unknown as {scrollX: number; scrollY: number}).scrollX = 12
+    ;(window as unknown as {scrollX: number; scrollY: number}).scrollY = 34
 
     // First frame draws at t=116
     env.stepFrame(16)
-    expect(env.canvas.style.transform).toBe('translate(12px, 34px)')
+    expect(env.canvas.style.transform).toBe('translate3d(12px, 34px, 0)')
     expect(env.canvas.style.height).toBe('600px')
     expect(env.glLog.draws).toHaveLength(1)
 
     // 16ms later (< 50ms min interval): throttled!
+    env.videos[0].currentTime = 0.2
+    env.videos[0].triggerVideoFrame()
     env.stepFrame(16)
     expect(env.glLog.draws).toHaveLength(1)
 
@@ -992,7 +1007,7 @@ describe('@hagoss/eva-player/stage', () => {
     // webglcontextlost -> lost=true, canvas hidden, canvasOwnsFallback=false so DOM fallback shows!
     const preventDefault = vi.fn()
     env.setContextLost(true)
-    env.canvas.dispatchEvent({ type: 'webglcontextlost', preventDefault })
+    env.canvas.dispatchEvent({type: 'webglcontextlost', preventDefault})
     expect(preventDefault).toHaveBeenCalled()
     expect(stage.isContextLost).toBe(true)
     expect(stage.getStats().lost).toBe(true)
@@ -1008,7 +1023,7 @@ describe('@hagoss/eva-player/stage', () => {
     const programsBefore = env.glLog.createdPrograms.length
     const texturesBefore = env.glLog.createdTextures.length
     env.setContextLost(false)
-    env.canvas.dispatchEvent({ type: 'webglcontextrestored' })
+    env.canvas.dispatchEvent({type: 'webglcontextrestored'})
     expect(stage.isContextLost).toBe(false)
     expect(restoredSpy).toHaveBeenCalledTimes(1)
     expect(env.glLog.createdPrograms.length).toBeGreaterThan(programsBefore)
@@ -1036,8 +1051,8 @@ describe('@hagoss/eva-player/stage', () => {
     const elA = createMockElement('div', makeRect(0, 0, 100, 100))
     const elB = createMockElement('div', makeRect(200, 0, 100, 100))
 
-    const hA = stage.register({ src: 'https://cdn.example/shared.mp4', target: elA as unknown as HTMLElement })
-    const hB = stage.register({ src: 'https://cdn.example/shared.mp4', target: elB as unknown as HTMLElement })
+    const hA = stage.register({src: 'https://cdn.example/shared.mp4', target: elA as unknown as HTMLElement})
+    const hB = stage.register({src: 'https://cdn.example/shared.mp4', target: elB as unknown as HTMLElement})
 
     const video = env.videos[0]
     markVideoReady(video, 0.1, 200, 100)
@@ -1084,7 +1099,7 @@ describe('@hagoss/eva-player/stage', () => {
     const hOff = stage.register({
       src: 'https://cdn.example/off-fb.mp4',
       target: elOff as unknown as HTMLElement,
-      fallback: { src: 'https://cdn.example/off-fb.png' },
+      fallback: {src: 'https://cdn.example/off-fb.png'},
     })
     const fbImg = env.images.at(-1)!
     fbImg.complete = true
@@ -1106,21 +1121,21 @@ describe('@hagoss/eva-player/stage', () => {
       src: 'https://cdn.example/after-destroy.mp4',
       target: elA as unknown as HTMLElement,
     })
-    deadHandle.update({ zOrder: 9 })
+    deadHandle.update({zOrder: 9})
     deadHandle.replay()
     deadHandle.unregister()
     expect(env.videos.length).toBe(videosAfterDestroy)
   })
 
   it('keeps decoding under offscreenPolicy: skip-upload while skipping GPU upload, and falls back safely without IntersectionObserver', async () => {
-    env = setupStageEnv({ disableIO: true })
+    env = setupStageEnv({disableIO: true})
     const stage = createEvaStage(env.canvas as unknown as HTMLCanvasElement, {
       offscreenPolicy: 'skip-upload',
       gpuFlushStrategy: 'none',
     })
 
     const el = createMockElement('div', makeRect(0, 0, 100, 100))
-    stage.register({ src: 'https://cdn.example/pet.mp4', target: el as unknown as HTMLElement })
+    stage.register({src: 'https://cdn.example/pet.mp4', target: el as unknown as HTMLElement})
     const video = env.videos[0]
     markVideoReady(video, 0.1, 200, 100)
     env.stepFrame()
@@ -1154,7 +1169,7 @@ describe('@hagoss/eva-player/stage', () => {
     stage.register({
       src: 'https://cdn.example/a.mp4',
       target: elA as unknown as HTMLElement,
-      fallback: { src: 'https://cdn.example/a.png' },
+      fallback: {src: 'https://cdn.example/a.png'},
       onStateChange: s => statesA.push(s),
     })
     stage.register({
@@ -1172,7 +1187,7 @@ describe('@hagoss/eva-player/stage', () => {
     expect(statesA.at(-1)?.canvasOwnsFallback).toBe(true)
 
     // Hard media error on videoB: should NOT auto-retry on normal visibility restore
-    videoB.error = { code: 4 } as MediaError
+    videoB.error = {code: 4} as MediaError
     videoB.onerror?.()
     expect(stage.getStats().errors).toBe(1)
 
@@ -1230,7 +1245,7 @@ describe('@hagoss/eva-player/stage', () => {
 
   it('destroys GL kernel inside gpuBarrier BEFORE tearing down <video> elements (Android SharedImage ordering)', async () => {
     env = setupStageEnv()
-    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36' })
+    vi.stubGlobal('navigator', {userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36'})
     const order: string[] = []
 
     const stage = createEvaStage(env.canvas as unknown as HTMLCanvasElement, {
@@ -1241,7 +1256,7 @@ describe('@hagoss/eva-player/stage', () => {
     stage.register({
       src: 'https://cdn.example/order.mp4',
       target: el as unknown as HTMLElement,
-      fallback: { src: 'https://cdn.example/order.png' },
+      fallback: {src: 'https://cdn.example/order.png'},
     })
     const video = env.videos[0]
     const img = env.images[0]
@@ -1271,8 +1286,12 @@ describe('@hagoss/eva-player/stage', () => {
       order.push('video.remove')
       origRemove()
     }
-    const origGetExt = (env.canvas.getContext('webgl') as unknown as { getExtension: (n: string) => { loseContext(): void } | null }).getExtension
-    ;(env.canvas.getContext('webgl') as unknown as { getExtension: (n: string) => unknown }).getExtension = (name: string) => {
+    const origGetExt = (
+      env.canvas.getContext('webgl') as unknown as {getExtension: (n: string) => {loseContext(): void} | null}
+    ).getExtension
+    ;(env.canvas.getContext('webgl') as unknown as {getExtension: (n: string) => unknown}).getExtension = (
+      name: string,
+    ) => {
       const ext = origGetExt(name)
       if (name === 'WEBGL_lose_context' && ext) {
         return {
@@ -1330,13 +1349,13 @@ describe('@hagoss/eva-player/stage', () => {
     stage.register({
       src: 'https://cdn.example/a.mp4',
       target: elA as unknown as HTMLElement,
-      fallback: { src: 'https://cdn.example/broken.png' },
+      fallback: {src: 'https://cdn.example/broken.png'},
       onStateChange: s => snapsA.push(s),
     })
     stage.register({
       src: 'https://cdn.example/b.mp4',
       target: elB as unknown as HTMLElement,
-      fallback: { src: 'https://cdn.example/tainted.png' },
+      fallback: {src: 'https://cdn.example/tainted.png'},
       onStateChange: s => snapsB.push(s),
     })
 
@@ -1353,21 +1372,21 @@ describe('@hagoss/eva-player/stage', () => {
     env.images[1].complete = true
     env.images[1].naturalWidth = 64
     env.images[1].naturalHeight = 64
-    const glObj = env.canvas.getContext('webgl') as unknown as { texImage2D: (...a: unknown[]) => void }
+    const glObj = env.canvas.getContext('webgl') as unknown as {texImage2D: (...a: unknown[]) => void}
     const origTexImage = glObj.texImage2D
     glObj.texImage2D = (...args: unknown[]) => {
       if (args[5] === env!.images[1]) throw new Error('SecurityError: tainted canvas')
       origTexImage(...args)
     }
-    ;(window as unknown as { scrollY: number }).scrollY = 48
+    ;(window as unknown as {scrollY: number}).scrollY = 48
     env.stepFrame()
-    expect(env.canvas.style.transform).toBe('translate(0px, 48px)')
+    expect(env.canvas.style.transform).toBe('translate3d(0px, 48px, 0)')
     expect(snapsB.at(-1)?.canvasOwnsFallback).toBe(false)
 
     // 3) 0x0 IntersectionObserver rootBounds entry MUST be ignored (keeps video playing)
     markVideoReady(env.videos[0], 0.1, 200, 100)
     expect(env.videos[0].paused).toBe(false)
-    env.emitIntersection(elA, false, { width: 0, height: 0 })
+    env.emitIntersection(elA, false, {width: 0, height: 0})
     expect(env.videos[0].paused).toBe(false)
 
     // 4) destroy() isolates per-video teardown throws AND restores viewport canvas styles
